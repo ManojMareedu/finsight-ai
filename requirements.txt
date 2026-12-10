@@ -28,7 +28,7 @@ chromadb==0.5.20
 sentence-transformers==3.3.1
 
 # Data sources — yfinance removed, using EDGAR directly
-requests==2.32.3
+requests==2.33.0
 beautifulsoup4==4.12.3
 
 # Evaluation
