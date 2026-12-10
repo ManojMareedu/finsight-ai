@@ -17,6 +17,7 @@ the pinned URL, so committing them buys nothing but repo weight.
     python -m src.evaluation.dataset ingest   # ingest the pinned filings
     python -m src.evaluation.dataset check    # offline integrity check (CI gate)
 """
+
 import argparse
 import datetime
 import json
@@ -449,6 +450,9 @@ def ingest_snapshot(chroma_dir: str) -> int:
             ],
         )
         texts = [c.page_content for c in chunks]
+        # Ids are positional, so a re-ingest that yields fewer chunks would
+        # leave the old tail behind as stale context. Replace, don't merge.
+        collection.delete(where={"company": entry["company"]})
         collection.upsert(
             ids=[f"{entry['cik']}_{i}" for i in range(len(texts))],
             embeddings=cast(Any, embeddings_model.embed_documents(texts)),

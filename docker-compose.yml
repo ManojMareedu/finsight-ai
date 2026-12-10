@@ -15,7 +15,9 @@ services:
       dockerfile: Dockerfile
     ports:
       - "7860:7860"   # Streamlit UI
-      - "8000:8000"   # FastAPI + OpenAPI docs at /docs
+      # FastAPI + /docs, loopback only: the API fails open without
+      # FINSIGHT_API_KEY, so it must never be published on a host interface.
+      - "127.0.0.1:8000:8000"
     env_file:
       - .env
     volumes:
@@ -31,7 +33,7 @@ services:
       dockerfile: Dockerfile
     command: uvicorn src.api.main:app --host 0.0.0.0 --port 8000 --workers 1
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"   # loopback only; the ui service uses the compose network
     env_file:
       - .env
     volumes:

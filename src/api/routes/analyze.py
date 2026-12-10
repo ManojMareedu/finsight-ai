@@ -4,12 +4,15 @@ import collections
 import logging
 import os
 import secrets
+import threading
 import time
+from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from src.graph.workflow import build_workflow
 from src.models.schemas import AnalyzeRequest, AnalyzeResponse
+from src.utils.config import get_settings
 from src.utils.data_fetchers import CompanyNotResolvedError, get_company_cik, get_latest_10k_date
 from src.utils.pdf_generator import generate_pdf
 
@@ -46,6 +49,20 @@ _MAX_TRACKED_IPS = 10_000
 _request_times: dict[str, list[float]] = collections.defaultdict(list)
 
 
+# The public Streamlit UI calls this API from inside the container, so every
+# visitor arrives from loopback. The UI forwards an opaque per-visitor key in
+# this header; it is honoured only from a loopback peer, so a direct caller
+# cannot pick its own bucket.
+_VISITOR_HEADER = "x-finsight-visitor"
+_LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+
+
+def _rate_key(request: Request) -> str:
+    peer = request.client.host if request.client else "unknown"
+    visitor = request.headers.get(_VISITOR_HEADER, "")[:64]
+    return f"ui:{visitor}" if peer in _LOOPBACK and visitor else peer
+
+
 def _check_rate_limit(request: Request) -> None:
     # F-7: behind a reverse proxy, request.client.host is the proxy's address,
     # not the caller's — every caller shares one bucket unless the proxy is
@@ -53,7 +70,7 @@ def _check_rate_limit(request: Request) -> None:
     # something upstream of this trusts/parses that header. Not done here:
     # trusting a client-supplied header without a trusted-proxy allowlist is
     # its own vulnerability, and this deployment has no proxy in front of it.
-    ip = request.client.host if request.client else "unknown"
+    ip = _rate_key(request)
     now = time.monotonic()
     if len(_request_times) > _MAX_TRACKED_IPS:
         # An O(n) sweep, but only once the dict passes the cap. Without it
@@ -126,6 +143,32 @@ def _store_report(company: str, report: dict) -> None:
     _report_cache[_cache_key(company)] = (report.get("report_date", ""), report)
 
 
+# --- Daily budget -------------------------------------------------------------
+# Per-visitor limits do not protect the shared provider quota (OpenRouter free
+# tier: 1,000 requests/day for the whole Space): a visitor can rotate sessions,
+# and many visitors add up. Cap uncached pipeline runs per UTC day; cache hits
+# cost no LLM call and stay free. Same single-process ceiling as the limiter.
+class DailyBudgetExceeded(Exception):
+    pass
+
+
+_budget_lock = threading.Lock()
+_budget: dict[str, Any] = {"day": "", "runs": 0}
+
+
+def _spend_daily_budget() -> None:
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    with _budget_lock:
+        if _budget["day"] != today:
+            _budget.update(day=today, runs=0)
+        if _budget["runs"] >= get_settings().max_analyses_per_day:
+            raise DailyBudgetExceeded(
+                "Daily analysis budget reached; cached reports are still served. "
+                "Try again after 00:00 UTC."
+            )
+        _budget["runs"] += 1
+
+
 def _run_pipeline(company: str, ticker: str):
     """Cache check + workflow.invoke. Runs on a worker thread — see
     asyncio.to_thread calls below — so it must not touch the event loop."""
@@ -133,6 +176,7 @@ def _run_pipeline(company: str, ticker: str):
     if cached is not None:
         logger.info(f"Cache hit for {company} — skipping workflow")
         return cached
+    _spend_daily_budget()
 
     result = workflow.invoke(
         {
@@ -194,7 +238,7 @@ async def _run_job(job_id: str, company: str, ticker: str) -> None:
         else:
             _jobs[job_id]["status"] = "done"
             _jobs[job_id]["report"] = report
-    except CompanyNotResolvedError as e:
+    except (CompanyNotResolvedError, DailyBudgetExceeded) as e:
         _jobs[job_id]["status"] = "error"
         _jobs[job_id]["error"] = str(e)
     except Exception as e:
@@ -231,6 +275,8 @@ async def analyze(request: AnalyzeRequest):
     except CompanyNotResolvedError as e:
         logger.warning(f"Company resolution failed for {company}: {e}")
         raise HTTPException(status_code=422, detail=str(e))
+    except DailyBudgetExceeded as e:
+        raise HTTPException(status_code=429, detail=str(e), headers={"Retry-After": "3600"})
     except Exception as e:
         logger.error(f"Workflow failed for {company}: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Workflow error: {str(e)}")

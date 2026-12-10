@@ -1,7 +1,9 @@
 # src/ui/app.py
 import base64
+import hashlib
 import json
 import os
+import secrets
 import time
 from datetime import datetime
 
@@ -18,6 +20,18 @@ st.set_page_config(
 # When deployed on HuggingFace the API runs on the same container
 # so we check for an env var first, then fall back to localhost
 API_URL = os.getenv("API_URL", "http://localhost:8000")
+
+
+def _visitor_key() -> str:
+    """Per-visitor rate-limit key: the client address the platform proxy
+    appended to X-Forwarded-For (its rightmost entry, which a visitor cannot
+    forge), else this browser session. Hashed so no address reaches the API's
+    logs or traces."""
+    forwarded = st.context.headers.get("X-Forwarded-For", "")
+    client = forwarded.split(",")[-1].strip() if forwarded else ""
+    if not client:
+        client = st.session_state.setdefault("visitor_id", secrets.token_urlsafe(16))
+    return hashlib.sha256(client.encode()).hexdigest()[:32]
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
@@ -187,6 +201,9 @@ def main() -> None:
                     "company_name": company.strip(),
                     "include_pdf": include_pdf,
                 },
+                # Every visitor reaches the API from this server, so the API
+                # rate-limits on this key instead of on the shared loopback IP.
+                headers={"x-finsight-visitor": _visitor_key()},
                 timeout=180,  # 3 min — free LLMs can be slow
             )
             resp.raise_for_status()

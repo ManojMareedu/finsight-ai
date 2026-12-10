@@ -513,6 +513,49 @@ host.
 
 ---
 
+## Security
+
+Audited 2026-12-10, at no cost. The full audit record (coverage ledger, findings, reports) is kept outside the repo, in `~/security-audit-skill/finsight-ai/run-1/` on the auditor's machine.
+
+**What was checked**
+
+| Check | Tool / method | Result |
+|---|---|---|
+| Source audit of API, LLM pipeline, data and deploy paths | `security-audit` skill, quick profile: 3 hunters, 1 coverage critic, 4 independent verifiers; every confirmed finding reproduced in an OS sandbox (no network, scratch-only writes, dummy keys) | 3 medium findings confirmed, all fixed; 1 unvalidated candidate, fixed anyway (below) |
+| Secrets in git history (GitHub and HF Space remotes, 188 commits) and working tree | `gitleaks` (`git` and `dir` modes) | No leaks. The only hit is the local, gitignored `.env`, which was never committed |
+| Secrets on the live Space | HF API, read-only, owner token | The OpenRouter key and model settings are Space **Secrets**; there are no public variables |
+| Dependency vulnerabilities | `pip-audit` | 269 advisories in 39 packages → **26 in 13**, after upgrading everything within the compatible lines and pinning every version exactly. The rest need major migrations and are not reachable from FinSight's code (TODO P2-8) |
+| Secrets or personal data in Langfuse traces | All 672 observations of a run read back through the Langfuse API | No key values, key patterns, emails, prompts or outputs. Spans carry the model name, token counts, latency and session id only |
+| Prompt injection | 8-item set, `src/evaluation/injection_set.json`, run in CI by `tests/test_security.py` | 6 refused at the API (422) before any model call. 2 accepted, but the caller's text never reaches a prompt (see input validation below) |
+| Container | Dockerfile review + `docker build` | Base image `python:3.11-slim`; runs as non-root uid 1000; `.env` and local tooling directories are excluded from the build context |
+
+**Fixed (medium)**
+
+- **The shared report cache could be poisoned through `company_ticker`.** A request for "Apple" with ticker "TSLA" was cached under "apple", and later visitors were served Tesla's EDGAR figures. A ticker must now belong to the named company, or the request gets a 422.
+- **All UI visitors shared one rate-limit bucket.** Every visitor reaches the API from inside the container, so one visitor could lock everyone out. The UI now sends a hashed per-visitor key, which the API trusts only from loopback.
+- **There was no daily spend cap.** One anonymous visitor could use up the free OpenRouter quota for everyone. Uncached analyses are now capped at `MAX_ANALYSES_PER_DAY` (default 40) per UTC day. Cache hits stay free.
+- **docker-compose published the fail-open API port** on every host interface. This one could not be independently verified, but it is fixed: port 8000 is now bound to `127.0.0.1`.
+
+**Input validation and limits**
+
+- `company_name`: 2–100 characters, at most 8 words, and only letters, digits, spaces and `. , & ' ( ) / -`.
+- `company_ticker`: at most 10 characters, matching `[A-Za-z][A-Za-z0-9.-]*`.
+- Request bodies over 4 KB are rejected with a 413.
+- `x-request-id` is echoed only if it is 64 characters or fewer and plain ASCII.
+- Rate limit: 10 requests per minute per visitor, plus the daily budget.
+- After the company is resolved, the pipeline continues with the SEC's registered title (for example "Apple Inc."). Whatever the caller typed around the name never reaches a prompt, a Chroma label or a lookup.
+
+**Supply chain**
+
+- Every version is pinned in `requirements.txt`.
+- `.github/dependabot.yml` sends weekly update PRs for pip, Actions and Docker.
+- Both workflows run with `permissions: contents: read`.
+- `eval.yml` gives the OpenRouter secret only to the nightly step that uses it.
+
+Low-severity items are logged in `TODO.md` (P2-8 to P2-13).
+
+---
+
 ## Continuous Integration
 
 Two workflows:
@@ -683,7 +726,8 @@ multiple API workers or replicas actually requires beyond this split.
 | `LOG_LEVEL` | Optional | Defaults to `INFO`. |
 | `API_URL` | Optional | Read by the Streamlit UI. Defaults to `http://localhost:8000`; set to `http://api:8000` by the `split` compose profile. |
 | `RAGAS_JUDGE_PROVIDER` | Optional | `openrouter` (default) or `ollama`. |
-| `RAGAS_JUDGE_MODEL` | Optional | Defaults to `openai/gpt-oss-20b:free`. Independent of `PRIMARY_MODEL`. |
+| `MAX_ANALYSES_PER_DAY` | Optional | Uncached analyses allowed per UTC day across all visitors (default 40). Protects the shared free LLM quota. |
+| `RAGAS_JUDGE_MODEL` | Optional | Defaults to `nvidia/nemotron-3-ultra-550b-a55b:free` (validated by `trust_eval judge-check`). Independent of `PRIMARY_MODEL`. |
 | `RAGAS_MAX_SAMPLES` | Optional | `0` = all. Caps a run under free-tier daily limits. |
 
 The remaining RAGAS knobs — per-metric thresholds, judge timeout, worker count, and the

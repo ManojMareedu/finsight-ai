@@ -15,3 +15,9 @@ evaluation/results/
 *.egg-info
 dist/
 build/
+.env.*
+!.env.example
+.claude/
+audit/
+graphify-out/
+CLAUDE-SECURITY-*/

@@ -1,18 +1,40 @@
 name: Evaluation
 
-# Scheduled, not per-PR: a full product evaluation runs the real workflow and
-# spends OpenRouter free-tier quota, which a busy PR queue would exhaust in a
-# morning. The deterministic half needs no key and runs either way.
+# Two regression gates over the 50-question 10-K trust set
+# (src/evaluation/qual_dataset.json, see src/evaluation/trust_eval.py):
+#
+# 1. Committed scores: the latest RAGAS + retrieval run must not fall below the
+#    accepted baseline by more than the tolerance. No network, seconds.
+# 2. Live retrieval: re-ingest the pinned filings and recompute evidence hit@8 and
+#    MRR on this commit's code. Deterministic, no LLM, no key, so it runs on every
+#    pull request that touches the pipeline. A change to cleaning, chunking,
+#    embeddings or retrieval that loses evidence fails the build here.
+#
+# The LLM-judged RAGAS rerun stays local (`make trust-eval`): it needs about 650
+# judge calls, which would spend the free daily quota on one PR.
 on:
+  pull_request:
+    paths: ["src/**", "requirements.txt", "evaluation/results/trust_eval_*", ".github/workflows/eval.yml"]
+  push:
+    branches: [main]
+    paths: ["src/**", "requirements.txt", "evaluation/results/trust_eval_*", ".github/workflows/eval.yml"]
   schedule:
     - cron: "0 6 * * *"
   workflow_dispatch:
+
+# Least privilege: these jobs only read the repository.
+permissions:
+  contents: read
 
 jobs:
   eval:
     runs-on: ubuntu-latest
     env:
-      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      # Settings requires a key to import; the gates below never call a model,
+      # so the real secret is scoped to the one nightly step that does.
+      OPENROUTER_API_KEY: ci-not-a-real-key
+      HAS_MODEL_KEY: ${{ secrets.OPENROUTER_API_KEY != '' }}
+      SEC_EDGAR_USER_AGENT: ${{ secrets.SEC_EDGAR_USER_AGENT || 'FinSightAI-CI finsight-ci@users.noreply.github.com' }}
       CHROMA_PERSIST_DIR: ./data/chroma_eval
 
     steps:
@@ -28,29 +50,33 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      # Hard gate, no network and no LLM: every golden item must trace to a
-      # pinned accession and carry a verifiable label.
+      # Every golden item traces to a pinned accession; every trust-set item
+      # still has verbatim evidence and a grounded answer.
       - name: Dataset integrity
-        run: python -m src.evaluation.dataset check
+        run: |
+          python -m src.evaluation.dataset check
+          python -m src.evaluation.trust_eval check-qual
 
       - name: Evaluation unit tests
-        run: pytest tests/test_benchmark.py tests/test_eval_dataset.py tests/test_eval_report.py -q
+        run: pytest tests/test_benchmark.py tests/test_eval_dataset.py tests/test_eval_report.py tests/test_trust_eval.py tests/test_security.py -q
 
-      # Everything below needs a model key. Without one the job still passes on
-      # the checks above rather than failing or silently skipping the gate.
-      - name: Report no key
-        if: env.OPENROUTER_API_KEY == ''
-        run: echo "No OPENROUTER_API_KEY in secrets - deterministic checks only."
+      - name: Gate - committed RAGAS and retrieval scores vs baseline
+        run: python -m src.evaluation.trust_eval gate
 
       - name: Ingest the pinned corpus
-        if: env.OPENROUTER_API_KEY != ''
         run: python -m src.evaluation.dataset ingest
 
-      # The scoring here is deterministic (exact match, citation overlap, signal
-      # agreement, abstention, injection); only producing the reports costs
-      # quota. Non-zero exit on a threshold regression fails the build.
+      - name: Gate - live retrieval on this commit vs baseline
+        run: |
+          python -m src.evaluation.trust_eval retrieval
+          python -m src.evaluation.trust_eval gate --retrieval-only --current evaluation/results/trust_eval_retrieval.json
+
+      # Product evaluation: produces real reports, so it spends model quota.
+      # Nightly / manual only, and only with a key.
       - name: Product evaluation gate
-        if: env.OPENROUTER_API_KEY != ''
+        if: env.HAS_MODEL_KEY == 'true' && github.event_name != 'pull_request' && github.event_name != 'push'
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: python -m src.evaluation.report_eval --companies 5 --runs 3
 
       - name: Upload results
