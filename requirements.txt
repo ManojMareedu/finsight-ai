@@ -5,7 +5,7 @@ uvicorn[standard]==0.32.1
 # Validation & config
 pydantic==2.10.3
 pydantic-settings==2.6.1
-python-dotenv==1.0.1
+python-dotenv==1.2.2
 
 # AI / LangChain stack
 langchain==0.3.7
