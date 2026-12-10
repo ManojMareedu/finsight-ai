@@ -1,9 +1,12 @@
 import logging
 import os
+import re
 import sys
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 from src.api.routes.analyze import router as analyze_router
 from src.api.routes.health import router as health_router
@@ -40,11 +43,8 @@ def _check_single_worker() -> None:
         )
 
 
-app = FastAPI(title="FinSight AI", version="1.0.0")
-
-
-@app.on_event("startup")
-async def _startup() -> None:
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
     configure_logging(get_settings().log_level)
     _check_single_worker()
     # T0-1: get_embeddings() lazily constructs a SentenceTransformer on first
@@ -53,11 +53,25 @@ async def _startup() -> None:
     # container. Warm it here so it's already cached before uvicorn accepts
     # traffic.
     get_embeddings()
+    yield
+
+
+app = FastAPI(title="FinSight AI", version="1.0.0", lifespan=_lifespan)
+
+# Every request body here is a few short fields; refuse anything bigger before
+# it is read into memory.
+MAX_BODY_BYTES = 4096
+_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
 @app.middleware("http")
 async def _request_id_middleware(request: Request, call_next):
-    request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
+    length = request.headers.get("content-length", "")
+    if length.isdigit() and int(length) > MAX_BODY_BYTES:
+        return JSONResponse(status_code=413, content={"detail": "Request body too large"})
+    # A caller-chosen id is echoed and logged, so it must be short and plain.
+    supplied = request.headers.get("x-request-id", "")
+    request_id = supplied if _REQUEST_ID.match(supplied) else uuid.uuid4().hex
     token = request_id_var.set(request_id)
     try:
         response = await call_next(request)

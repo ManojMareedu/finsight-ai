@@ -15,6 +15,7 @@ a company slice and a run count and both default small.
     python -m src.evaluation.report_eval --companies 3          # deterministic
     python -m src.evaluation.report_eval --companies 3 --judge  # adds the LLM metric
 """
+
 import argparse
 import contextlib
 import datetime

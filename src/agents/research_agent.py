@@ -4,6 +4,7 @@ from src.graph.state import DueDiligenceState
 from src.utils.data_fetchers import (
     CompanyNotResolvedError,
     get_company_cik,
+    get_company_title,
     get_financials_from_edgar,
     resolve_ticker,
 )
@@ -56,6 +57,19 @@ def research_agent(state: DueDiligenceState) -> dict:
         raise CompanyNotResolvedError(
             f"Could not resolve '{company}' to a known ticker or SEC CIK."
         )
+    # A caller-supplied ticker must name the same issuer as the company name.
+    # Otherwise one request could build a report from another company's EDGAR
+    # figures and have it cached, and served to everyone, under this name.
+    if provided_ticker.strip():
+        name_cik = get_company_cik(company)
+        if name_cik and name_cik != cik:
+            raise CompanyNotResolvedError(
+                f"Ticker '{provided_ticker.strip().upper()}' does not belong to '{company}'."
+            )
+    # From here on the company is the SEC's registered title, not the caller's
+    # text: every later prompt, Chroma label and lookup sees "Apple Inc.", never
+    # whatever else was typed around the name.
+    company = get_company_title(cik) or company
 
     logger.info(f"Research agent running for {company} (ticker: {ticker}, CIK: {cik})")
 
@@ -118,5 +132,6 @@ def research_agent(state: DueDiligenceState) -> dict:
         "web_search_results": web_results,
         "news_articles": news_articles,
         "financial_metrics": financial_metrics,
+        "company_name": company,
         "iterations": 1,
     }

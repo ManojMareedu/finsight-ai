@@ -14,7 +14,10 @@ logger = logging.getLogger(__name__)
 
 
 def _edgar_headers() -> dict:
-    return {"User-Agent": get_settings().sec_edgar_user_agent}
+    agent = get_settings().sec_user_agent.strip()
+    if not agent:
+        raise RuntimeError("SEC_USER_AGENT is not set. SEC EDGAR requires '<App> <contact email>'.")
+    return {"User-Agent": agent}
 
 
 # This is a per-process floor, not a cluster-wide limiter — every fork/worker
@@ -128,6 +131,13 @@ def get_company_cik(company_name: str) -> Optional[str]:
 
     name_lower = company_name.lower().strip()
 
+    # Pass 0: exact SEC title (the canonical name research_agent hands
+    # downstream), so a canonical name always maps back to its own CIK rather
+    # than to an earlier title that merely contains it.
+    for _ticker, title, cik in tickers:
+        if name_lower == title.lower():
+            return cik
+
     # Pass 1: exact ticker match (e.g. user typed "TSLA")
     for ticker, _title, cik in tickers:
         if name_lower == ticker.lower():
@@ -149,6 +159,16 @@ def get_company_cik(company_name: str) -> Optional[str]:
 
     logger.warning(f"No CIK found for: {company_name}")
     return None
+
+
+def get_company_title(cik: str) -> Optional[str]:
+    """The SEC's registered title for a CIK (e.g. "Apple Inc."), or None."""
+    try:
+        tickers = _get_edgar_tickers()
+    except Exception as e:
+        logger.error(f"Failed to fetch EDGAR company list: {e}")
+        return None
+    return next((title for _t, title, c in tickers if c == str(cik)), None)
 
 
 @lru_cache(maxsize=1)
@@ -183,7 +203,13 @@ def _clean_filing_text(raw: str) -> str:
     10-K primary documents are usually .htm files with heavy markup.
     Without this, chunks fed to the LLM are unreadable.
     """
-    # Remove XBRL inline tags entirely
+    # Drop the inline-XBRL header block whole. It is hidden metadata (contexts,
+    # units, hidden facts), not filing text; stripping only its tags below kept
+    # its contents, which filled up to 100% of the ingestion budget with tokens
+    # like "us-gaap:CommonStockMember" (JPMorgan: 185 of 185 chunks).
+    raw = re.sub(r"<ix:header\b.*?</ix:header>", " ", raw, flags=re.IGNORECASE | re.DOTALL)
+
+    # Remove the remaining inline XBRL tags, keeping the text they wrap
     raw = re.sub(r"<ix:[^>]+>", "", raw, flags=re.IGNORECASE)
     raw = re.sub(r"</ix:[^>]+>", "", raw, flags=re.IGNORECASE)
 

@@ -3,7 +3,7 @@ import datetime
 from enum import Enum
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class RiskLevel(str, Enum):
@@ -66,10 +66,29 @@ class DueDiligenceReport(BaseModel):
     )
 
 
+# A company name or ticker, not free text: letters, digits, spaces and the
+# punctuation real issuer names use ("Johnson & Johnson", "Berkshire Hathaway
+# Inc.", "Alphabet Inc. (Class A)"). Newlines, braces, angle brackets, colons
+# and quotes - the raw material of prompt and template injection - are refused
+# at the boundary with a 422.
+COMPANY_NAME_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9 .,&'()/-]*$"
+MAX_COMPANY_NAME_WORDS = 8
+TICKER_PATTERN = r"^[A-Za-z][A-Za-z0-9.-]{0,9}$"
+
+
 class AnalyzeRequest(BaseModel):
-    company_name: str = Field(min_length=2, max_length=100)
-    company_ticker: Optional[str] = None
+    company_name: str = Field(min_length=2, max_length=100, pattern=COMPANY_NAME_PATTERN)
+    company_ticker: Optional[str] = Field(default=None, max_length=10, pattern=TICKER_PATTERN)
     include_pdf: bool = False
+
+    @field_validator("company_name")
+    @classmethod
+    def _short_enough_to_be_a_name(cls, v: str) -> str:
+        # The longest US issuer names run to about six words; a sentence is an
+        # instruction, not a company.
+        if len(v.split()) > MAX_COMPANY_NAME_WORDS:
+            raise ValueError(f"company_name must be at most {MAX_COMPANY_NAME_WORDS} words")
+        return v
 
 
 class AnalyzeResponse(BaseModel):
