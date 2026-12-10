@@ -8,7 +8,7 @@ pydantic-settings==2.6.1
 python-dotenv==1.0.1
 
 # AI / LangChain stack
-langchain==0.3.7
+langchain==1.3.9
 # Pin langchain-core: it is not constrained by the meta-packages' loose bounds,
 # and an unpinned install drifts to 1.x, which breaks langchain-openai 0.2.9 and
 # ragas 0.2.6 (ChatOpenAI stops forwarding api_key; RAGAS returns NaN).
