@@ -54,10 +54,12 @@ Supporting modules: `src/graph/state.py` (TypedDict + `Annotated[int, add]`
 reducer on `iterations`), `src/models/schemas.py` (Pydantic v2 report schema),
 `src/utils/` (config, EDGAR data fetchers, OpenRouter LLM client, PDF), `src/rag/`
 (ingestion, retriever, local sentence-transformers embeddings),
-`src/observability/tracer.py` (Langfuse), `src/api/` (FastAPI app + routes),
-`src/ui/app.py` (Streamlit), `src/evaluation/ragas_eval.py` (RAGAS quality gate)
-and `src/evaluation/benchmark.py` (comprehensive retrieval + RAG benchmark →
-`evaluation/results/`).
+`src/observability/tracer.py` (Langfuse over OTLP/HTTP — see §6), `src/api/`
+(FastAPI app + routes), `src/ui/app.py` (Streamlit), `src/evaluation/ragas_eval.py`
+(RAGAS quality gate), `src/evaluation/benchmark.py` (retrieval + RAG benchmark →
+`evaluation/results/`) and `src/evaluation/trust_eval.py` (50-question 10-K trust
+set: RAGAS ×4, evidence retrieval, Langfuse cost/latency/tokens, failure causes,
+baseline regression gate run by `.github/workflows/eval.yml`).
 
 ## 3. Commands
 
@@ -78,6 +80,8 @@ make lint           # ruff check src tests && black --check src tests && mypy sr
 make test           # pytest tests/ -v
 make eval           # RAGAS quality gate → evaluation/results/latest.json (pass/fail)
 make benchmark      # full retrieval+RAG benchmark → evaluation/results/{json,md}
+make trust-eval     # 50-question 10-K trust eval (~650 free requests) → trust_eval_latest.{json,md}
+make trust-gate     # offline: re-verify the trust set + latest vs accepted baseline
 
 # Prefer invoking tools via the venv python if console-script shebangs are broken:
 .venv/bin/python -m pytest
@@ -88,13 +92,20 @@ make benchmark      # full retrieval+RAG benchmark → evaluation/results/{json,
 ### Evaluation & benchmark provider (OpenRouter primary)
 
 - **OpenRouter is the primary evaluation provider.** Judge defaults to
-  `openai/gpt-oss-20b:free` (`RAGAS_JUDGE_PROVIDER=openrouter`,
-  `RAGAS_JUDGE_MODEL=...`). The project's OpenRouter account is **no longer
-  free-tier** (~1,000 requests/day), so full-set RAGAS runs are practical — no
-  need to cap `RAGAS_MAX_SAMPLES` for a normal run.
+  `nvidia/nemotron-3-ultra-550b-a55b:free` (`RAGAS_JUDGE_PROVIDER=openrouter`,
+  `RAGAS_JUDGE_MODEL=...`); `openai/gpt-oss-20b:free` was withdrawn from
+  OpenRouter's free list by 2026-12. The account allows **1,000 free requests/day
+  and 20/minute**; a full `make trust-eval` costs ~650, so one judged run per day.
+  `trust_eval` paces itself (3.5 s between live calls, LangChain rate limiter on
+  the judge) because a 429 inside RAGAS silently becomes a NaN score.
+- **Validate a judge before trusting it:** `trust_eval judge-check` scores answers
+  of known quality. As of 2026-12-10 no free judge passes the 0.9 bar (Nemotron
+  Ultra: 0.75 grounded-vs-fabricated, 0.33 false alarms), so judged metrics are
+  indicative and the deterministic evidence metrics are the signal to trust.
 - **Ollama is an optional offline fallback only** (`RAGAS_JUDGE_PROVIDER=ollama`,
   via the OpenAI-compatible `/v1` endpoint — RAGAS 0.2.6 does not parse the native
-  `ChatOllama` path). Use it when offline/rate-limited; it is slower and noisier.
+  `ChatOllama` path). Measured on an M4/16 GB: `qwen3.5:9b` takes ~15 s per call
+  with thinking off, so a 600-call run is 4+ hours. Use it only when rate-limited.
 - Deterministic benchmark metrics (retrieval precision@k, recall, latency,
   success rate) need **no** LLM and always run; RAGAS metrics need a judge.
 - `context_precision` is RAGAS's most parse-fragile metric on free judges and may
@@ -158,10 +169,30 @@ Resolved (kept here as history — all verified fixed):
 - ~~Retrieval used MMR (k=6)~~ → benchmark-tuned to similarity k=8 + 150k ingestion.
 
 Still live:
+- **Langfuse Cloud removed its legacy ingestion and v3 read APIs on 2026-11-16.**
+  The pinned `langfuse==2.57.0` SDK silently recorded nothing after that date.
+  `tracer.py` now posts OTLP/JSON spans to `/api/public/otel/v1/traces` with
+  `requests` and reads back via `GET /api/public/v2/observations`. The SDK pin was
+  removed on 2026-12-10 (image build verified).
+- **`PRIMARY_MODEL=openrouter/free` is a model lottery.** One 50-question run was
+  answered by 8 different models (down to a 1.7B one), and 6 answers came back
+  empty because reasoning/runaway output hit `max_tokens=2048`. The config default
+  `meta-llama/llama-3.3-70b-instruct:free` is no longer listed either. See TODO.
+- **Ingestion keeps only the first 150k cleaned characters.** After the XBRL-header
+  fix, 14 of 50 trust-set evidence spans (mostly MD&A, 7A, 1C) still sit past the
+  cap. Existing Chroma stores ingested before the fix hold XBRL junk chunks:
+  delete the store (or the company's chunks) to re-ingest. The local
+  `data/chroma` was rebuilt on 2026-12-10 (0 junk chunks); the Space's
+  `/data/chroma` still needs it after deploy (TODO P2-7).
+- **Dependencies are pinned exactly** (`requirements.txt`) and held on the
+  LangChain 0.3 / RAGAS 0.2.6 line; 26 pip-audit advisories remain, all needing
+  major migrations and none reachable today (TODO P2-8). Dependabot opens weekly
+  PRs. The image installs CPU-only torch first (no GPU on the Space).
 - `.venv` mypy/black console-script shebangs are stale (built at an old
   space-containing path). Harmless: invoke via `.venv/bin/python -m <tool>`.
 - The two ChromaDB access patterns are not yet unified (TODO P2-3, deferred).
-- RAGAS eval is manual/local, not wired into GH push CI (TODO P1-5b).
+- The judged RAGAS run is local (`make trust-eval`, ~650 free requests); CI gates
+  committed scores vs baseline and recomputes deterministic retrieval live (P1-5b).
 - `get_company_cik` is cached per-process via `_get_edgar_tickers` — if a
   long-running server must pick up daily SEC ticker updates, restart it (or add
   TTL). Reference data changes slowly, so this is acceptable today.
@@ -174,3 +205,12 @@ Still live:
 - When touching the graph state, remember `iterations` uses an `add` reducer:
   return `{"iterations": 1}` to increment, never a running total.
 - Keep the four-agent contract intact: each node returns a partial state dict.
+- `research_agent` replaces `company_name` in state with the SEC's registered
+  title for the resolved CIK, and rejects a `company_ticker` whose CIK differs
+  from the name's. Downstream nodes must read `state["company_name"]`, never the
+  request, so caller text never reaches a prompt, a Chroma label or a lookup.
+- API spend controls (src/api/routes/analyze.py): per-visitor rate limit keyed on
+  the UI's `x-finsight-visitor` header (trusted only from loopback) and a daily
+  budget of uncached runs (`MAX_ANALYSES_PER_DAY`). Request bodies > 4 KB → 413.
+  Input charset/length rules live in `src/models/schemas.py`; the prompt-injection
+  set is `src/evaluation/injection_set.json` (tested by `tests/test_security.py`).

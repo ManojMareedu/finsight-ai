@@ -710,3 +710,51 @@ passed because the existing `.venv` still had pyarrow 23.
 Fix: pin `pyarrow>=15,<24` in `requirements.txt`. Verified in a fresh Python 3.11 venv
 built from requirements: `dataset check` OK, eval tests 54 passed, full suite 156 passed.
 Not verified: `docker build` (Docker daemon not running locally) - CI builds it on push.
+
+## 2026-12-10 — Security audit and hardening (zero cost)
+
+**Audit.** I ran a structured source review over the repo: 3 review passes, 1 coverage review, and 4 independent verifications. Every local check ran in an OS sandbox I built for it: macOS `sandbox-exec` with no network except loopback, writes allowed only in scratch, an `env -i` dummy-key environment, and ulimits. A watchdog enforces 2 GB of physical footprint and 300 s of wall clock; it was shown killing a 3 GB process. All checks ran against a frozen snapshot of the audited tree.
+
+Three medium findings were confirmed, each reproduced in the sandbox:
+1. **Report-cache poisoning.** A request for "Apple" with ticker "TSLA" left Tesla's EDGAR figures cached under "apple".
+2. **One shared rate-limit bucket.** Every UI visitor reaches the API over loopback, so one visitor's 10 requests got everyone else a 429.
+3. **No daily spend cap.** One anonymous client made 3,000 LLM calls in 150 simulated minutes.
+
+A fourth lead was not independently verified: docker-compose publishes the fail-open port 8000. A local file-access restriction blocked its verification, so the audit is recorded as incomplete for that item. The coverage review's one gap, the Chroma write side, is deferred.
+
+**Fixes (all four).** Each fix has a regression test in `tests/test_security.py`.
+- **Ticker cross-check.** `research_agent` rejects a ticker whose CIK differs from the name's CIK, with a 422.
+- **Canonical company name.** The pipeline continues with the SEC registered title. Caller text never reaches a prompt, a Chroma label or a lookup.
+- **Per-visitor rate key.** The UI sends a hashed `x-finsight-visitor` key; the API trusts it only from loopback.
+- **Daily budget.** `MAX_ANALYSES_PER_DAY` (default 40) caps uncached runs; cache hits are free.
+- **Compose port.** docker-compose now binds 8000 to `127.0.0.1`.
+- **Input caps.**
+  - `company_name`: charset rule, 100 characters, 8 words.
+  - `company_ticker`: pattern and 10 characters.
+  - Request bodies over 4 KB get a 413.
+  - `x-request-id` is used only if it is 64 or fewer plain characters.
+- **Prompt-injection set** (`src/evaluation/injection_set.json`, 8 items): 6 are refused at the boundary. For the other 2, the caller's words never reach the pipeline. CI runs the set on every PR.
+
+**Other checks.**
+- **gitleaks:** no secrets in 188 commits across the GitHub and HF remotes; the worktree hit is only the gitignored `.env`.
+- **Live Space:** the keys are Space Secrets, with no public variables (read-only HF API).
+- **Langfuse:** 672 observations read back with no key values, key patterns, emails, prompts or outputs.
+- **pip-audit:** 269 advisories across 39 packages before, 26 across 13 after. The remaining 26 need major migrations and are unreachable from FinSight's code (TODO P2-8).
+
+**Supply chain and deploy.**
+- Every dependency is pinned exactly, and the `langfuse` SDK is dropped (P2-6).
+- Dependabot covers pip, Actions and Docker.
+- Both workflows run with `permissions: contents: read`, and the nightly step gets the OpenRouter secret only where it uses it.
+- `.dockerignore` excludes local tooling directories.
+- The image installs CPU-only torch; the default wheel pulled in about 8 GB of CUDA libraries. Image size went from 11.6 GB to 3.69 GB, and the container is healthy.
+- `on_event` was migrated to `lifespan` for Starlette 1.x.
+- The image builds and runs: `/health` ok, uid 1000, Python 3.11, and the injection payload gets a 422.
+
+**Local data.** I deleted `data/chroma` and re-ingested the 25 pinned filings with the fixed cleaner: 4,832 chunks, 0 XBRL-junk chunks.
+
+**Gate.** pytest: 182 passed on both the old venv and the upgraded dependency set. ruff, black 26 and mypy are clean.
+
+**Owner actions.**
+- Rotate the OpenRouter key as a precaution. It was printed once in a local terminal log; it was never in git.
+- Re-ingest the Space's `/data/chroma` after deploy.
+- Finish verifying the one unvalidated audit item.

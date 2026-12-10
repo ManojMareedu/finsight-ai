@@ -7,7 +7,7 @@ follow-ups you discover as new items.
 Legend: **P0** = broken / blocking · **P1** = correctness, debt, must-do-soon ·
 **P2** = hygiene, enhancements, roadmap.
 
-Last reviewed: **2026-07-15** (v1.0.0 release prep). **Status:** all P0 + P1
+Last reviewed: **2026-12-10** (trust evaluation). Previously **2026-07-15** (v1.0.0 release prep). **Status:** all P0 + P1
 resolved and verified; retrieval optimized (R1) and benchmarked (R2); Docker
 build + deploy verified (R3); release docs (ENGINEERING_DECISIONS, RELEASE_CHECKLIST)
 written; full-set benchmark green. **Repo is release-ready (v1.0.0).** Remaining are
@@ -122,7 +122,83 @@ non-blocking future work: P2-3 (deferred — architecture), P2-4 remainder, P2-5
   judge that fits RAGAS's timeout. Also revisit the P1-4 answer-gen default —
   `openrouter/free` is in fact a valid, working slug.
 
-- [ ] **P1-5b · Wire eval into an automated gate + self-contained fixture.**
+- [x] **P1-12 · 50-question 10-K trust evaluation — DONE 2026-12-10.**
+  `src/evaluation/trust_eval.py` + `qual_dataset.json` (gold answer, verbatim
+  evidence, 10-K section per item), RAGAS ×4, Langfuse cost/latency/tokens, failure
+  causes, before/after for the XBRL-header fix, CI regression gate. See WORKLOG
+  2026-12-10 and README "RAG trust evaluation".
+
+- [ ] **P1-13 · Answers from `openrouter/free` are a model lottery.** One run was
+  served by 8 models (incl. a 1.7B one); 6/50 answers were empty because hidden
+  reasoning or runaway output hit `max_tokens=2048` (`finish_reason=length`, no
+  content). Pin `PRIMARY_MODEL` to one validated free model and treat an empty /
+  length-truncated completion as retryable in `chat()`. The `config.py` default
+  `meta-llama/llama-3.3-70b-instruct:free` is no longer listed on OpenRouter.
+  Re-run `make trust-eval` to confirm the empty-answer class goes to 0.
+
+- [ ] **P1-14 · Ingestion truncates the 10-K at 150k characters.** After the
+  XBRL-header fix, 14/50 trust-set evidence spans (mostly Item 7 MD&A, 7A, 1C) are
+  still never indexed. Ingest by section (Items 1, 1A, 1C, 7, 7A in full) instead of
+  a character prefix; gate it on `evidence_in_index` and `evidence_hit@8`.
+
+- [ ] **P1-15 · Ranking misses evidence that is indexed.** In-index 0.72 vs hit@8
+  0.50 after the fix: ~11 questions have their evidence in Chroma but not in the
+  top 8 (MiniLM, pure dense). Try hybrid BM25 + dense or a reranker; gate on MRR.
+
+- [ ] **P1-16 · No free judge passes calibration.** Nemotron Ultra ranks a grounded
+  answer above the same answer with one planted fabrication only 75% of the time
+  and flags 1/3 of true answers. Re-run `trust_eval judge-check` when new free
+  models appear; RAGAS numbers stay "indicative" until one passes 0.9.
+
+- [x] **P2-6 · Remove the unused `langfuse==2.57.0` pin.** DONE 2026-12-10 (dropped with the dependency pinning; image build verified). Tracing now uses OTLP
+  over `requests` (Langfuse Cloud removed the SDK's APIs on 2026-11-16). Drop the
+  pin with a verified `docker build` (Docker was not running on 2026-12-10).
+
+- [ ] **P2-7 · Re-ingest existing Chroma stores.** Stores built before the
+  XBRL-header fix keep junk chunks (filing_agent only ingests a company once).
+  Delete `data/chroma` (or `/data/chroma` on the Space) after deploying the fix.
+
+- [x] **P1-17 · Security audit 2026-12-10 — 3 medium findings fixed.** Cache
+  poisoning via `company_ticker`, shared loopback rate-limit bucket, no daily
+  quota budget (plus the unvalidated compose port candidate). See README
+  "Security" and WORKLOG 2026-12-10.
+
+- [ ] **P2-8 · Major dependency migration (26 unreachable advisories).** Remaining
+  pip-audit advisories need LangChain 1.x, LangGraph 1.x, RAGAS ≥0.3, Transformers 5,
+  Sentence-Transformers 5, datasets 5; chromadb 0.5.20 has no fix (its advisories
+  need server/auth mode, which FinSight does not use). None is reachable from
+  FinSight's code today (no prompt loading from files, no image token counting, no
+  HTMLHeaderTextSplitter, no checkpointer/SDK/cache backend, one fixed embedding
+  model). Migrate as one change and re-run `make trust-eval` (RAGAS scores move
+  with the library).
+
+- [ ] **P2-9 · (low) LLM text renders as Streamlit Markdown.** Links and images in
+  model output stay live (`src/ui/app.py:73-125`); a poisoned web answer could make
+  a visitor's browser load a remote image. Render with `st.text` or strip Markdown
+  links/images.
+
+- [ ] **P2-10 · (low) Raw exception text in API errors.** `analyze.py` 500/job
+  errors and `/health`/`/ready` return `str(e)` (local paths, SEC URLs). Return a
+  generic message and log the detail.
+
+- [ ] **P2-11 · (low) Runtime image keeps `build-essential` and `curl`;** Actions
+  pinned by tag, not SHA; the HF embedding model download has no pinned revision.
+  Multi-stage Dockerfile, SHA-pinned actions, `revision=` on the model.
+
+- [ ] **P2-12 · (low) Detached pipeline threads.** A client timeout/disconnect does
+  not cancel the `asyncio.to_thread` run, which keeps spending quota (now bounded by
+  the daily budget). Add a global concurrency semaphore.
+
+- [ ] **P2-13 · (low) Streamlit XSRF/CORS disabled; FastAPI `/docs` enabled.** No
+  affected action today (no uploads, API not public). Re-enable XSRF if uploads are
+  added; disable `/docs` where :8000 is ever published. Also: the audit's deferred
+  Chroma write-side unit (check-then-act re-ingest, stale tail chunks on a shorter
+  newer filing) needs its own review pass.
+
+- [~] **P1-5b · Wire eval into an automated gate + self-contained fixture.**
+  **PARTIAL 2026-12-10:** `eval.yml` now runs on every PR touching `src/`: trust-set
+  integrity, committed-scores-vs-baseline gate, and a live re-ingest + retrieval
+  recompute gate — all key-free. The judged RAGAS rerun stays local (quota).
   Deferred from P1-5. `collect_eval_data` still requires a pre-populated ChromaDB
   (calls `retrieve_context`). To make eval runnable from a clean checkout, seed a
   tiny fixture corpus into a temp Chroma so it doesn't depend on prior ingestion,

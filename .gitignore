@@ -14,6 +14,8 @@ evaluation/results/benchmark_2*.json
 evaluation/results/benchmark_2*.md
 evaluation/results/product_eval_2*.json
 evaluation/results/product_eval_2*.md
+# CI/live retrieval recompute output (compared against the committed baseline)
+evaluation/results/trust_eval_retrieval.json
 
 # Tool caches
 .mypy_cache/

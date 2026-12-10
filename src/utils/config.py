@@ -22,18 +22,26 @@ class Settings(BaseSettings):
     # "openrouter/auto", which can route to paid models). Matches .env.example.
     primary_model: str = "meta-llama/llama-3.3-70b-instruct:free"
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    # Sampling temperature for every agent call. 0 = repeatable reports: the same
+    # filing should not flip BUY/HOLD between two runs. Unset, providers default to ~1.0.
+    llm_temperature: float = 0.0
 
     # Storage
     chroma_persist_dir: str = "./data/chroma"
 
-    # SEC EDGAR requires a descriptive User-Agent identifying the requester
-    # (see https://www.sec.gov/os/webmaster-faq#developers). Override in .env
-    # in production so SEC can reach the actual operator, not the repo author.
-    sec_edgar_user_agent: str = "FinSightAI research@example.com"
+    # SEC EDGAR requires a User-Agent naming the requester and a real contact
+    # (https://www.sec.gov/os/webmaster-faq#developers), and answers 403 to
+    # placeholder domains. Set SEC_USER_AGENT to "<App> <your email>". There is
+    # deliberately no default: no fake address is ever sent.
+    sec_user_agent: str = ""
 
     # Behaviour
     log_level: str = "INFO"
     max_agent_iterations: int = 3
+    # Uncached analyses allowed per UTC day across all visitors. One analysis
+    # makes roughly 5-15 LLM calls; 40 keeps the Space well inside OpenRouter's
+    # 1,000 free requests/day with headroom for retries and evaluation.
+    max_analyses_per_day: int = 40
     risk_threshold: float = 0.7
 
     # Evaluation (RAGAS). Judge backend is configurable: "openrouter" (default —
@@ -44,7 +52,9 @@ class Settings(BaseSettings):
     # small models do not (RAGAS then returns NaN), so the judge has its own model
     # setting, independent of PRIMARY_MODEL, defaulting to a capable free model.
     ragas_judge_provider: str = "openrouter"
-    ragas_judge_model: str = "openai/gpt-oss-20b:free"
+    # Validated with `trust_eval judge-check` on 2026-12-10 (best free judge
+    # available; below the 0.9 calibration bar, see ENGINEERING_GUIDE.md §3).
+    ragas_judge_model: str = "nvidia/nemotron-3-ultra-550b-a55b:free"
     ragas_ollama_model: str = "llama3.2"
     # Ollama's OpenAI-compatible endpoint. RAGAS parses the ChatOpenAI path but not
     # the native ChatOllama path, so the local judge talks to /v1.
