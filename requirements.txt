@@ -15,7 +15,7 @@ langchain==0.3.7
 langchain-core>=0.3.15,<0.4
 langgraph==0.2.45
 langchain-community==0.3.7
-langchain-openai==0.2.9
+langchain-openai==1.1.14
 openai==1.54.0
 langchain-chroma==0.1.4
 # Pin the ollama integration too: 1.x requires langchain-core 1.x and would
