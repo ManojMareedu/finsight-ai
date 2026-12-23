@@ -14,7 +14,7 @@ langchain==0.3.7
 # ragas 0.2.6 (ChatOpenAI stops forwarding api_key; RAGAS returns NaN).
 langchain-core>=0.3.15,<0.4
 langgraph==0.2.45
-langchain-community==0.3.7
+langchain-community==0.3.27
 langchain-openai==0.2.9
 openai==1.54.0
 langchain-chroma==0.1.4
