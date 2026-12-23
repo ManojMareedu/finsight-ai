@@ -13,7 +13,7 @@ langchain==0.3.7
 # and an unpinned install drifts to 1.x, which breaks langchain-openai 0.2.9 and
 # ragas 0.2.6 (ChatOpenAI stops forwarding api_key; RAGAS returns NaN).
 langchain-core>=0.3.15,<0.4
-langgraph==0.2.45
+langgraph==1.0.10rc1
 langchain-community==0.3.7
 langchain-openai==0.2.9
 openai==1.54.0
