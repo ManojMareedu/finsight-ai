@@ -968,3 +968,11 @@ image is fixed too. `tests/test_dependencies.py` fails if `requirements.txt` cha
 that has `requirements.lock`, prove that it still builds, then push its files as a new commit,
 never forced. The commit step was tried without pushing. The version live now has no lock, so
 there is no safe version to go back to until this change is deployed.
+
+### Locked version deployed
+
+PR 26 was merged and every check on `main` passed, including the Docker build. `98d06eb` went to
+the Space with a normal push at 18:06 UTC and was running at 18:08. One Nvidia report on the
+public page took 18 s: complete, not degraded, not a saved sample, both steps by
+nvidia/nemotron-3.5-super-vl:free. `98d06eb` is now the first safe version to go back to, and
+the README says so.
