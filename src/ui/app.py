@@ -11,7 +11,7 @@ from datetime import datetime
 import requests
 import streamlit as st
 
-from src.models.schemas import saved_sample_label
+from src.models.schemas import SIGNAL_NOTE, saved_sample_label
 
 st.set_page_config(
     page_title="FinSight AI",
@@ -90,6 +90,7 @@ def render_report(report: dict, saved_from: str | None = None, asked_for: str = 
         "Investment Signal",
         f"{SIGNAL_COLORS.get(signal, '')} {signal}",
     )
+    col2.caption(SIGNAL_NOTE)
     col3.metric("Confidence", f"{confidence:.0%}")
 
     if signal == "INSUFFICIENT_DATA":

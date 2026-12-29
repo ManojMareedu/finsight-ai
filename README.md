@@ -778,6 +778,10 @@ and the time limits (`REPORT_DEADLINE_S` and the `LLM_*` settings) live there to
 - **`citation_attribution` is currently failing its gate** at 0.8182 against 0.90, and
   `signal_stability` is unmeasured. Both are reported as such rather than smoothed over;
   see Evaluation above.
+- **The investment signal is experimental and not stable.** In six uncached runs on
+  2026-12-29, on the same filing and at temperature 0, JPMorgan got BUY three times and HOLD
+  three times. No signal has been checked against real outcomes. The page and the PDF say so
+  beside every signal. Not investment advice.
 - The job store, response cache, and rate limiter are **in-process dicts**: correct only
   under a single uvicorn worker, lost on restart, and per-replica if scaled out. This is
   the documented ceiling of the single-container deployment, not an oversight.
@@ -789,8 +793,9 @@ and the time limits (`REPORT_DEADLINE_S` and the `LLM_*` settings) live there to
   metrics are the reliable signal. The RAGAS numbers are supplementary.
 - Tavily web search is best-effort and gracefully skipped if the API key is missing.
 - Free LLMs on OpenRouter are slow under load and daily-capped — a full RAGAS run may
-  need the local Ollama judge or a cap (`RAGAS_MAX_SAMPLES`). Typical analysis takes
-  45–135 seconds; under free-tier rate limiting it can degrade to 4–5 minutes.
+  need the local Ollama judge or a cap (`RAGAS_MAX_SAMPLES`). 18 uncached
+  local reports on 2026-12-29 took 12 to 38 seconds. A report that cannot finish ends after
+  about 160 seconds with a clear error or a labelled saved sample.
 - Streamlit is launched with `--server.enableXsrfProtection=false` and CORS
   disabled (`start.sh`). This was a deliberate tradeoff to let the Streamlit
   UI call the FastAPI backend inside the same single-container deployment

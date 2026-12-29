@@ -182,19 +182,39 @@ def test_the_gate_catches_the_header_fix_being_undone():
     assert t.gate(baseline, baseline, t.GATED) == []
 
 
-def test_accepting_retrieval_keeps_the_judged_scores_and_says_when_each_was_measured():
-    full = {
-        "timestamp": "2026-12-10T00:00:00+00:00",
-        "retrieval": {"mrr": {"value": 0.1}},
-        "ragas": {"faithfulness": {"value": 0.8}},
-    }
-    merged = t.with_retrieval(full, {"retrieval": {"mrr": {"value": 0.3}}}, "2026-12-29", "why")
+def test_accepting_retrieval_dates_every_part_and_changes_no_other_score():
+    old = json.load(open("evaluation/results/trust_eval_before_fix.json"))
+    run = {"retrieval": old["retrieval"] | {"mrr": {"value": 0.3, "scored": 50, "total": 50}}}
+    merged = t.with_retrieval(old, run, "2026-12-29", "after the fix")
+
     assert merged["retrieval"]["mrr"]["value"] == 0.3
-    assert merged["ragas"] == full["ragas"]
-    assert merged["measured"] == {
-        "retrieval": "2026-12-29: why",
-        "everything else": "2026-12-10",
-    }
+    parts = [k for k in old if k not in ("label", "timestamp", "retrieval")]
+    assert {k: merged[k] for k in parts} == {k: old[k] for k in parts}
+
+    assert merged["timestamp"] == "2026-12-29"
+    assert "retrieval 2026-12-29" in merged["label"] and "2026-12-10" in merged["label"]
+    assert merged["measured"]["retrieval"] == "2026-12-29: after the fix"
+    for part in ("ragas", "by_section", "failure_causes"):
+        assert merged["measured"][part].startswith("2026-12-10") and "before-fix" in (
+            merged["measured"][part]
+        )
+    # A second acceptance must not move the older parts to the newer date.
+    again = t.with_retrieval(merged, run, "2027-01-05", "again")
+    assert again["measured"]["by_section"] == merged["measured"]["by_section"]
+    assert again["label"].count("2026-12-29") == 0
+
+
+def test_the_committed_result_says_which_parts_are_old():
+    for path in (t.LATEST_PATH, t.BASELINE_PATH):
+        result = json.load(open(path))
+        assert result["label"] != "before-fix" and result["timestamp"].startswith("2026-12-29")
+    md = open(t.LATEST_PATH.replace(".json", ".md")).read()
+    assert "retrieval 2026-12-29" in md.splitlines()[0]
+    for heading in ("## By 10-K section", "## Why weak items failed", "## Ten worst questions"):
+        line = next(x for x in md.splitlines() if x.startswith(heading))
+        assert "2026-12-10" in line
+    row = next(x for x in md.splitlines() if x.startswith("| faithfulness"))
+    assert "2026-12-10" in row
 
 
 def test_accepting_retrieval_does_not_accept_a_worse_judged_run(monkeypatch, tmp_path):

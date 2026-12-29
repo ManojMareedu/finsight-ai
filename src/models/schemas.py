@@ -108,6 +108,13 @@ class AnalyzeResponse(BaseModel):
     processing_time_seconds: float
 
 
+# Shown right beside every signal, on the page and in the PDF.
+SIGNAL_NOTE = (
+    "Experimental. This signal can change between runs and has not been checked against "
+    "real outcomes. Not investment advice."
+)
+
+
 def saved_sample_label(written_on: str) -> str:
     """The one wording for an old report, on the page and in the PDF."""
     return f"Saved sample from {written_on or 'an unknown date'}, not live"

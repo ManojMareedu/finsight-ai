@@ -1125,17 +1125,23 @@ def _fmt(v: Any) -> str:
     return "—" if v is None else f"{v:.4f}" if isinstance(v, float) else str(v)
 
 
-def _metric_row(name: str, m: Optional[dict]) -> str:
+def _metric_row(name: str, m: Optional[dict], dated: str = "") -> str:
     if not isinstance(m, dict) or m.get("value") is None:
         cov = f"{m.get('scored')}/{m.get('total')}" if isinstance(m, dict) else "—"
-        return f"| {name} | not scored | — | {cov} |"
+        return f"| {name}{dated} | not scored | — | {cov} |"
     ci = m.get("ci95")
     ci_s = f"[{ci[0]:.2f}, {ci[1]:.2f}]" if ci else "—"
-    return f"| {name} | {m['value']:.4f} | {ci_s} | {m['scored']}/{m['total']} |"
+    return f"| {name}{dated} | {m['value']:.4f} | {ci_s} | {m['scored']}/{m['total']} |"
 
 
 def render_markdown(r: dict) -> str:
     c = r["config"]
+    measured = r.get("measured", {})
+
+    def dated(part: str) -> str:
+        """ " (2026-12-10, older run)" for a part a newer retrieval run left as it was."""
+        return f" ({measured[part][:10]}, older run)" if part in measured else ""
+
     lines = [
         f"# RAG trust evaluation — {r['label']}",
         "",
@@ -1144,22 +1150,23 @@ def render_markdown(r: dict) -> str:
         f"judge `{c['judge']}` · embeddings `{c['embedding_model']}` · retriever "
         f"{c['retriever']}",
         "",
-        *(f"- Measured, {k}: {v}" for k, v in r.get("measured", {}).items()),
+        *(f"- Measured, {k}: {v}" for k, v in measured.items()),
         "",
         "| Metric | Mean | 95% CI | Scored |",
         "|---|---|---|---|",
     ]
     for name in RAGAS_METRICS:
-        lines.append(_metric_row(name, r["ragas"].get(name)))
+        lines.append(_metric_row(name, r["ragas"].get(name), dated("ragas")))
     for name, m in r["retrieval"].items():
         lines.append(_metric_row(name, m))
     for name, m in r["behaviour"].items():
-        lines.append(_metric_row(name, m))
+        lines.append(_metric_row(name, m, dated("behaviour")))
     cal = r.get("judge_calibration")
     if cal:
         lines += [
             "",
-            f"Judge calibration (judge-check, bar {JUDGE_MIN_PAIRWISE}): "
+            f"Judge calibration{dated('judge_calibration')} "
+            f"(judge-check, bar {JUDGE_MIN_PAIRWISE}): "
             f"{'PASSED' if cal['passed'] else 'DID NOT PASS'} - grounded beat fabricated "
             f"{_fmt(cal['faithfulness_grounded_vs_fabricated']['value'])}, beat other-company "
             f"{_fmt(cal['faithfulness_grounded_vs_other']['value'])}, relevancy separation "
@@ -1167,7 +1174,7 @@ def render_markdown(r: dict) -> str:
             f"{_fmt(cal['false_alarm_rate'])}. Judged metrics are indicative, not exact.",
         ]
     ops = r.get("operations", {})
-    lines += ["", "## Cost, latency and tokens (from Langfuse)", ""]
+    lines += ["", f"## Cost, latency and tokens (from Langfuse){dated('operations')}", ""]
     if "error" in ops:
         lines.append(f"Langfuse unavailable: {ops['error']}")
     else:
@@ -1199,7 +1206,7 @@ def render_markdown(r: dict) -> str:
         ]
     lines += [
         "",
-        "## By 10-K section",
+        f"## By 10-K section{dated('by_section')}",
         "",
         "| Section | N | In index | Hit@8 | " + " | ".join(RAGAS_METRICS) + " |",
         "|---|---|---|---|" + "---|" * len(RAGAS_METRICS),
@@ -1210,12 +1217,12 @@ def render_markdown(r: dict) -> str:
             + " | ".join(_fmt(s.get(m)) for m in RAGAS_METRICS)
             + " |"
         )
-    lines += ["", "## Why weak items failed (composite < 0.5)", ""]
+    lines += ["", f"## Why weak items failed (composite < 0.5){dated('failure_causes')}", ""]
     for cause, n in sorted(r["failure_causes"].items(), key=lambda x: -x[1]):
         lines.append(f"- {cause}: {n}")
     lines += [
         "",
-        "## Ten worst questions",
+        f"## Ten worst questions{dated('worst')}",
         "",
         "| Item | Section | Composite | Faith | Relev | Ctx prec | Ctx rec | Rank | Indexed "
         "| Cause |",
@@ -1281,13 +1288,28 @@ def with_retrieval(report: dict, measured: dict, date: str, why: str) -> dict:
 
     Retrieval can be re-measured for free; the judged scores need ~650 requests. The
     two then come from different days, so the result says which is which."""
-    return report | {
-        "retrieval": measured["retrieval"],
-        "measured": {
-            "retrieval": f"{date}: {why}",
-            "everything else": report["timestamp"][:10],
-        },
+    judged = report.get("judged_run") or {
+        "label": report["label"],
+        "timestamp": report["timestamp"],
     }
+    day = judged["timestamp"][:10]
+    older = f"{day}: older run '{judged['label']}', not measured again"
+    return {
+        "label": f"retrieval {date}; answers and judged scores {day} (older run)",
+        "timestamp": date,
+        "judged_run": judged,
+        "measured": {"retrieval": f"{date}: {why}"} | {part: older for part in OLDER_PARTS},
+        **{k: v for k, v in report.items() if k not in _DATING},
+        "retrieval": measured["retrieval"],
+    }
+
+
+# What a retrieval-only run does not measure again, and the keys that say so.
+OLDER_PARTS = (
+    *("behaviour", "ragas", "judge_calibration", "by_section", "failure_causes"),
+    *("operations", "worst", "per_item"),
+)
+_DATING = ("label", "timestamp", "judged_run", "measured")
 
 
 def main() -> int:

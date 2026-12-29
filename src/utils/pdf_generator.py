@@ -7,7 +7,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from src.models.schemas import DueDiligenceReport, InvestmentSignal, saved_sample_label
+from src.models.schemas import SIGNAL_NOTE, DueDiligenceReport, InvestmentSignal, saved_sample_label
 
 
 def generate_pdf(report: DueDiligenceReport, saved_from: str | None = None) -> bytes:
@@ -61,6 +61,7 @@ def generate_pdf(report: DueDiligenceReport, saved_from: str | None = None) -> b
             styles["Normal"],
         )
     )
+    story.append(Paragraph(f"<i>{SIGNAL_NOTE}</i>", styles["Normal"]))
     story.append(Spacer(1, 6 * mm))
 
     # Executive Summary

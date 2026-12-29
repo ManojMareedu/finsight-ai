@@ -899,3 +899,13 @@ Proof repeated on the final code, each run with a new server and an empty report
 21, 17, 38 s; JPMorgan 25, 16, 18 s; Pfizer 20, 14, 19 s; none degraded. Made-up first model:
 finished in 35 s. Provider that never finishes: labelled sample after 133 s.
 
+### Before the pull request (after Gate 1)
+
+- The signal carries "Experimental. This signal can change between runs and has not been
+  checked against real outcomes. Not investment advice." right beside it, on the page and in
+  the PDF. The JPMorgan result (BUY 3, HOLD 3) is in the README limits.
+- `trust_eval_latest` and `trust_eval_baseline` still said "before-fix" and 10 December at the
+  top. The label and date now name both runs, and `measured` lists each part with its date,
+  including `by_section` and `failure_causes`, which are from the older run. The Markdown marks
+  each old row and section. No score changed: every other key was compared before writing.
+

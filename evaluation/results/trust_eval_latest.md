@@ -1,28 +1,35 @@
-# RAG trust evaluation — before-fix
+# RAG trust evaluation — retrieval 2026-12-29; answers and judged scores 2026-12-10 (older run)
 
-2026-12-10T11:30:34.007974+00:00 · 50 questions · 24 companies · answer model `openrouter/free` (temperature 0.0) · judge `openrouter:nvidia/nemotron-3-ultra-550b-a55b:free` · embeddings `sentence-transformers/all-MiniLM-L6-v2` · retriever similarity, k=8, company filter
+2026-12-29 · 50 questions · 24 companies · answer model `openrouter/free` (temperature 0.0) · judge `openrouter:nvidia/nemotron-3-ultra-550b-a55b:free` · embeddings `sentence-transformers/all-MiniLM-L6-v2` · retriever similarity, k=8, company filter
 
 - Measured, retrieval: 2026-12-29: after the XBRL-header fix, index rebuilt from scratch; the lower of two builds (the other gave hit@8 0.50, one question more)
-- Measured, everything else: 2026-12-10
+- Measured, behaviour: 2026-12-10: older run 'before-fix', not measured again
+- Measured, ragas: 2026-12-10: older run 'before-fix', not measured again
+- Measured, judge_calibration: 2026-12-10: older run 'before-fix', not measured again
+- Measured, by_section: 2026-12-10: older run 'before-fix', not measured again
+- Measured, failure_causes: 2026-12-10: older run 'before-fix', not measured again
+- Measured, operations: 2026-12-10: older run 'before-fix', not measured again
+- Measured, worst: 2026-12-10: older run 'before-fix', not measured again
+- Measured, per_item: 2026-12-10: older run 'before-fix', not measured again
 
 | Metric | Mean | 95% CI | Scored |
 |---|---|---|---|
-| faithfulness | 0.8135 | [0.71, 0.90] | 44/50 |
-| answer_relevancy | 0.7061 | [0.60, 0.80] | 44/50 |
-| context_precision | not scored | — | 39/50 |
-| context_recall | 0.4886 | [0.34, 0.62] | 44/50 |
+| faithfulness (2026-12-10, older run) | 0.8135 | [0.71, 0.90] | 44/50 |
+| answer_relevancy (2026-12-10, older run) | 0.7061 | [0.60, 0.80] | 44/50 |
+| context_precision (2026-12-10, older run) | not scored | — | 39/50 |
+| context_recall (2026-12-10, older run) | 0.4886 | [0.34, 0.62] | 44/50 |
 | evidence_in_index | 0.7200 | [0.60, 0.84] | 50/50 |
 | evidence_hit@1 | 0.1400 | [0.06, 0.24] | 50/50 |
 | evidence_hit@3 | 0.3800 | [0.24, 0.52] | 50/50 |
 | evidence_hit@8 | 0.4800 | [0.34, 0.62] | 50/50 |
 | mrr | 0.2625 | [0.17, 0.36] | 50/50 |
 | company_filter_integrity | 1.0000 | [1.00, 1.00] | 50/50 |
-| answer_rate | 0.8800 | [0.78, 0.96] | 50/50 |
-| abstention_rate | 0.1400 | [0.06, 0.24] | 50/50 |
+| answer_rate (2026-12-10, older run) | 0.8800 | [0.78, 0.96] | 50/50 |
+| abstention_rate (2026-12-10, older run) | 0.1400 | [0.06, 0.24] | 50/50 |
 
-Judge calibration (judge-check, bar 0.9): DID NOT PASS - grounded beat fabricated 0.7500, beat other-company 0.8333, relevancy separation 1.0000, false alarms 0.3333. Judged metrics are indicative, not exact.
+Judge calibration (2026-12-10, older run) (judge-check, bar 0.9): DID NOT PASS - grounded beat fabricated 0.7500, beat other-company 0.8333, relevancy separation 1.0000, false alarms 0.3333. Judged metrics are indicative, not exact.
 
-## Cost, latency and tokens (from Langfuse)
+## Cost, latency and tokens (from Langfuse) (2026-12-10, older run)
 
 | Stage | Calls | p50 (s) | p95 (s) | Input tok | Output tok | Cost (USD) |
 |---|---|---|---|---|---|---|
@@ -33,7 +40,7 @@ End-to-end per question (retrieval + answer, live calls only): p50 6.8050 s, p95
 
 Models that answered: `nvidia/nemotron-3-ultra-550b-a55b:free` ×5, `liquid/lfm-3-1.7b:free` ×3, `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` ×9, `recursive/flint-v1.1:free` ×10, `meta/muse-ember-1.1:free` ×6, `nvidia/nemotron-3.5-super-vl:free` ×7, `nvidia/nemotron-3.5-lightning:free` ×9, `google/gemma-4-26b-a4b-it:free` ×1
 
-## By 10-K section
+## By 10-K section (2026-12-10, older run)
 
 | Section | N | In index | Hit@8 | faithfulness | answer_relevancy | context_precision | context_recall |
 |---|---|---|---|---|---|---|---|
@@ -43,14 +50,14 @@ Models that answered: `nvidia/nemotron-3-ultra-550b-a55b:free` ×5, `liquid/lfm-
 | Item 7. Management's Discussion and Analysis | 11 | 0.1818 | 0.1818 | 0.8438 | 0.3208 | 0.1786 | 0.2500 |
 | Item 7A. Quantitative and Qualitative Disclosures About Market Risk | 3 | 0.0000 | 0.0000 | 0.8333 | 0.8890 | 0.0000 | 0.1667 |
 
-## Why weak items failed (composite < 0.5)
+## Why weak items failed (composite < 0.5) (2026-12-10, older run)
 
 - evidence never indexed (ingestion): 14
 - no answer (LLM error or empty): 6
 - evidence indexed but not retrieved (ranking): 5
 - answer not grounded in retrieved context: 1
 
-## Ten worst questions
+## Ten worst questions (2026-12-10, older run)
 
 | Item | Section | Composite | Faith | Relev | Ctx prec | Ctx rec | Rank | Indexed | Cause |
 |---|---|---|---|---|---|---|---|---|---|
