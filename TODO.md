@@ -128,13 +128,9 @@ non-blocking future work: P2-3 (deferred — architecture), P2-4 remainder, P2-5
   causes, before/after for the XBRL-header fix, CI regression gate. See WORKLOG
   2026-12-10 and README "RAG trust evaluation".
 
-- [ ] **P1-13 · Answers from `openrouter/free` are a model lottery.** One run was
-  served by 8 models (incl. a 1.7B one); 6/50 answers were empty because hidden
-  reasoning or runaway output hit `max_tokens=2048` (`finish_reason=length`, no
-  content). Pin `PRIMARY_MODEL` to one validated free model and treat an empty /
-  length-truncated completion as retryable in `chat()`. The `config.py` default
-  `meta-llama/llama-3.3-70b-instruct:free` is no longer listed on OpenRouter.
-  Re-run `make trust-eval` to confirm the empty-answer class goes to 0.
+- [x] **P1-13 · Answers from `openrouter/free` are a model lottery.** DONE 2026-12-29: tested
+  fallback chain (`docs/model-selection.md`); empty and cut-off answers count as failures. The
+  empty-answer rate on the 50 questions has not been re-measured (needs a judged-size run).
 
 - [ ] **P1-14 · Ingestion truncates the 10-K at 150k characters.** After the
   XBRL-header fix, 14/50 trust-set evidence spans (mostly Item 7 MD&A, 7A, 1C) are
@@ -216,6 +212,12 @@ Fixed on `reliability` as they are reached; each is checked off in place.
   live 10-K over the pinned chunks. Affects evaluation results, not the demo.
 - [x] **P1-25 · Trust-eval answers can be credited to the wrong model** when
   `RAGAS_JUDGE_PROVIDER=ollama`. DONE: one `answer_model()` names it everywhere.
+- [ ] **P1-26 · The investment signal is not stable.** JPMorgan gave HOLD, BUY, HOLD in three
+  runs on 2026-12-29 at temperature 0. Measure with `report_eval` before relying on it.
+- [ ] **P1-27 · The judge model answers 404.** Nemotron 3 Ultra failed at every try on
+  2026-12-29. A judged `trust_eval` run is blocked until a judge is chosen with `judge-check`.
+- [ ] **P2-20 · An overrun model call is abandoned, not cancelled.** Its thread lives until
+  the provider closes the connection. Stream and close it if threads ever pile up.
 - [ ] **P2-14 · `trust_eval run` does not check for missing filings** (`retrieval` does).
 - [ ] **P2-15 · `make trust-eval` runs no judge** when `judge_check.json` selected none,
   then overwrites the latest result without judged scores.

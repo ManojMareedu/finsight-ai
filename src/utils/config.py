@@ -44,10 +44,14 @@ class Settings(BaseSettings):
         "nvidia/nemotron-3.5-super-vl:free",
         "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
         "nvidia/nemotron-3.5-lightning:free",
+        "google/gemma-4-31b-it:free",
     ]
     synthesis_models: list[str] = [
         "nvidia/nemotron-3.5-super-vl:free",
         "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        # A different provider, before the weaker third NVIDIA model.
+        "google/gemma-4-31b-it:free",
+        "google/gemma-4-26b-a4b-it:free",
         "nvidia/nemotron-3.5-lightning:free",
     ]
     # Optional: one model to try before both lists. Empty = just the lists.

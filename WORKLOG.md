@@ -847,3 +847,27 @@ tolerance), so `evidence_in_index` is gated as well. Checked against the real be
 the gate fails with "evidence_in_index: 0.5800 < baseline 0.7200 - 0.05". The judged scores
 in the file are still those of 2026-12-10 and are labelled so.
 
+### Model order and the demo, measured
+
+`src/evaluation/model_bench.py` ran five free models on both steps with identical inputs (150
+calls; table and limits in `docs/model-selection.md`). Hidden reasoning is switched off: it
+made the same models 4 to 10 times slower with no gain in real quotes.
+
+| Case (local, live SEC and OpenRouter) | Time | Result |
+|---|---|---|
+| Deployed version `c11aa08`, default model | 4 s | error: the Llama model is no longer free |
+| `c11aa08`, `openrouter/free`, Apple / Pfizer | 127 s / 135 s | finished, both degraded |
+| New, Apple x3 | 18, 18, 12 s | complete |
+| New, JPMorgan x3 | 22, 19, 14 s | complete; signal HOLD, BUY, HOLD |
+| New, Pfizer x3 | 28, 16, 17 s | complete |
+| New, made-up first model (Microsoft) | 17 s | complete, by the next model |
+| New, provider that never finishes | 135 s | labelled saved sample |
+| New, provider unreachable | 4 s | labelled saved sample |
+
+Each new run used a fresh server and an empty report folder. The page itself was driven with
+Streamlit's test runner for a real report, a total failure and a bad name.
+
+**The placeholder SEC contact.** `c11aa08` sends "research@example.com". SEC answered 200 to
+it on 2026-12-29 at all three endpoints, and that version read its filings with it. With a
+simulated 403 it fails at once with "Could not resolve 'Apple'"; it does not hang.
+
