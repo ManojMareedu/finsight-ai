@@ -908,4 +908,10 @@ finished in 35 s. Provider that never finishes: labelled sample after 133 s.
   top. The label and date now name both runs, and `measured` lists each part with its date,
   including `by_section` and `failure_causes`, which are from the older run. The Markdown marks
   each old row and section. No score changed: every other key was compared before writing.
+- Docker image (arm64, built on a Mac): 3.67 GB on disk. In the container `/health` was ok, the
+  page answered 200, an uncached Apple report with PDF took 62 s with another report running
+  beside it, and it was saved to `/data/reports` and served again after a container restart.
+- Settings tried in the container: an old `SEC_EDGAR_USER_AGENT` is ignored; a retired `:free`
+  `PRIMARY_MODEL` costs nothing but a failed first try; `openrouter/auto` stops startup with a
+  clear message; without `SEC_USER_AGENT` every report is refused with a 503.
 

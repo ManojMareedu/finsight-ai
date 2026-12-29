@@ -223,6 +223,8 @@ Fixed on `reliability` as they are reached; each is checked off in place.
   then overwrites the latest result without judged scores.
 - [ ] **P2-16 · An old `.env` with `SEC_EDGAR_USER_AGENT` stops the app at startup**
   (renamed setting, unknown keys are refused).
+  Only a `.env` file does this. As a Space secret it is ignored (tested in the container on
+  2026-12-29), but it does not replace `SEC_USER_AGENT`, which is required.
 - [ ] **P2-17 · Real names are refused by the input pattern:** accented letters, curly
   apostrophes, "Yahoo!"; also an empty ticker string or a leading space.
 - [ ] **P2-18 · (low) The 4 KB body limit reads only `Content-Length`,** so a chunked
