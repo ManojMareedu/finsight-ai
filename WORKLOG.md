@@ -915,3 +915,8 @@ finished in 35 s. Provider that never finishes: labelled sample after 133 s.
   `PRIMARY_MODEL` costs nothing but a failed first try; `openrouter/auto` stops startup with a
   clear message; without `SEC_USER_AGENT` every report is refused with a 503.
 
+### Merged
+
+PR 25 was merged into `main` (`5b9fe98`). CI, including the Docker build on GitHub, and the
+Evaluation run passed on `main`. Not deployed yet. `TODO.md` now opens with the Phase 2 list.
+

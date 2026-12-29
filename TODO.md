@@ -7,12 +7,27 @@ follow-ups you discover as new items.
 Legend: **P0** = broken / blocking · **P1** = correctness, debt, must-do-soon ·
 **P2** = hygiene, enhancements, roadmap.
 
-Last reviewed: **2026-12-10** (trust evaluation). Previously **2026-07-15** (v1.0.0 release prep). **Status:** all P0 + P1
-resolved and verified; retrieval optimized (R1) and benchmarked (R2); Docker
-build + deploy verified (R3); release docs (ENGINEERING_DECISIONS, RELEASE_CHECKLIST)
-written; full-set benchmark green. **Repo is release-ready (v1.0.0).** Remaining are
-non-blocking future work: P2-3 (deferred — architecture), P2-4 remainder, P2-5
-(roadmap), P1-5b (eval-in-CI).
+Last reviewed: **2026-12-29**. Phase 1 (a demo that reliably finishes a report) is merged in
+PR 25 and not deployed yet.
+
+## Next: Phase 2, better retrieval, honestly measured (branch `retrieval`)
+
+Starting point on the 50 questions: evidence in index 0.72, found in the top 8 0.48. Four
+builds gave 0.48, 0.50, 0.50 and 0.52, so one or two questions of difference mean nothing.
+
+1. [ ] Recompute the starting numbers from a fresh index instead of copying them.
+2. [ ] Store Items 1, 1A, 1C, 7 and 7A in full, split by section, in a new index folder; keep
+   the old ones (P1-14).
+3. [ ] Add BM25 keyword search beside the current search; keep it only if it helps (P1-15).
+4. [ ] One table with every version, also those that did not help, with confidence ranges and
+   the commands to repeat it. Same 50 questions and evidence throughout.
+5. [ ] Replace the July headline numbers in the README (0.96-1.00 and ~0.79) with the
+   50-question results and their limits.
+
+Worth doing alongside, because they affect evaluation results: P1-24, P1-27, P2-14, P2-15.
+
+After Phase 2: signal stability (P1-26), major dependency upgrades (P2-8), a test on ten more
+companies, new features (P2-5) and a page redesign.
 
 ---
 
@@ -114,7 +129,8 @@ non-blocking future work: P2-3 (deferred — architecture), P2-4 remainder, P2-5
   company_precision@k 0.8167→0.9625, gt_keyword_recall 0.6081→0.7942, RAGAS
   faithfulness 0.8333→1.0000. Commit 3e334d8. See WORKLOG 2026-07-15.
 
-- [ ] **P1-5d · Full-set benchmark with the capable judge.** The N=3 run used a
+- [x] **P1-5d · Full-set benchmark with the capable judge.** CLOSED 2026-12-29, replaced by the
+  50-question trust evaluation (P1-12); the judge it names is no longer free. Original note: The N=3 run used a
   weak local judge (gemma4) because the OpenRouter free daily cap (50/day) was
   exhausted; scores are conservative/noisy. Rerun the full 10-item set with
   `RAGAS_JUDGE_PROVIDER=openrouter` / `openai/gpt-oss-20b:free` after the quota
@@ -138,7 +154,7 @@ non-blocking future work: P2-3 (deferred — architecture), P2-4 remainder, P2-5
   a character prefix; gate it on `evidence_in_index` and `evidence_hit@8`.
 
 - [ ] **P1-15 · Ranking misses evidence that is indexed.** In-index 0.72 vs hit@8
-  0.50 after the fix: ~11 questions have their evidence in Chroma but not in the
+  0.48 after the fix: ~12 questions have their evidence in Chroma but not in the
   top 8 (MiniLM, pure dense). Try hybrid BM25 + dense or a reranker; gate on MRR.
 
 - [ ] **P1-16 · No free judge passes calibration.** Nemotron Ultra ranks a grounded
@@ -150,7 +166,8 @@ non-blocking future work: P2-3 (deferred — architecture), P2-4 remainder, P2-5
   over `requests` (Langfuse Cloud removed the SDK's APIs on 2026-11-16). Drop the
   pin with a verified `docker build` (Docker was not running on 2026-12-10).
 
-- [ ] **P2-7 · Re-ingest existing Chroma stores.** Stores built before the
+- [ ] **P2-7 · Re-ingest existing Chroma stores.** Local store rebuilt 2026-12-10. The Space has
+  no permanent storage, so its store is empty after the next deploy; tick off then. Stores built before the
   XBRL-header fix keep junk chunks (filing_agent only ingests a company once).
   Delete `data/chroma` (or `/data/chroma` on the Space) after deploying the fix.
 
@@ -198,7 +215,7 @@ non-blocking future work: P2-3 (deferred — architecture), P2-4 remainder, P2-5
 
 ### Code review of PR 12 (2026-12-29): points still open
 
-Fixed on `reliability` as they are reached; each is checked off in place.
+Fixed ones are checked off in place.
 
 - [x] **P1-19 · Report cache is keyed by typed text, not by company.** DONE: keyed by CIK.
 - [x] **P1-20 · Refused requests spend the shared daily budget.** DONE: resolved first.
@@ -261,11 +278,11 @@ Fixed on `reliability` as they are reached; each is checked off in place.
 
 ## P2 — Hygiene, enhancements, roadmap
 
-- [ ] **P2-1 · Remove stray tracked artifacts.** `apple_report.pdf` and
-  `.hf_rebuild` are committed at the repo root. Remove from git (keep `.hf_rebuild`
+- [ ] **P2-1 · Remove stray tracked artifacts.** Only `.hf_rebuild` is left. `apple_report.pdf`
+  and `.hf_rebuild` were committed at the repo root. Remove from git (keep `.hf_rebuild`
   out or move under a docs/ sample if intentional).
 
-- [ ] **P2-2 · Align CI with the Makefile lint gate.** CI runs `ruff` + `mypy` but
+- [x] **P2-2 · Align CI with the Makefile lint gate.** DONE: CI runs `black --check src tests`. CI runs `ruff` + `mypy` but
   not `black --check`, while `make lint` does. Add `black --check src` to CI so the
   DoD format gate is enforced on every push.
 
@@ -280,7 +297,8 @@ Fixed on `reliability` as they are reached; each is checked off in place.
   target: standardize on `langchain_chroma.Chroma` for both, then ingest a real
   company end-to-end and diff retrieval output before/after.
 
-- [~] **P2-4 · Resilience for external calls.** **PARTIAL 2026-07-14:** cached the
+- [x] **P2-4 · Resilience for external calls.** DONE 2026-12-29: retry with backoff, a report cache
+  and the model fallback chain now exist. **2026-07-14:** cached the
   SEC `company_tickers.json` fetch via `_get_edgar_tickers` (`lru_cache`) — it was
   re-downloaded (~1MB+) on every `get_company_cik`, which runs 3+ times per
   analysis; now one download per process (verified by test: 3 lookups → 1 fetch;
