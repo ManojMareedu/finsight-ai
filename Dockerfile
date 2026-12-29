@@ -15,7 +15,10 @@ RUN apt-get update && apt-get install -y \
 # re-runs when requirements.txt actually changes
 COPY requirements.txt .
 
-RUN pip install --no-cache-dir -r requirements.txt
+# CPU-only torch first: the Space has no GPU, and the default wheel drags in
+# ~8 GB of CUDA libraries. requirements.txt's torch pin is then already met.
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.15.0 \
+    && pip install --no-cache-dir -r requirements.txt
 
 # Bake the embedding model into the image at build time
 # Without this, the 80MB model downloads on every cold start

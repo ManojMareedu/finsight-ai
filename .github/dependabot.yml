@@ -1,0 +1,20 @@
+# Weekly dependency update PRs; every one must pass ci.yml and eval.yml.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # The LangChain/RAGAS line moves together (see requirements.txt).
+      langchain:
+        patterns: ["langchain*", "langgraph*", "ragas", "openai"]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly

@@ -69,5 +69,10 @@ def test_startup_warms_embeddings_before_any_probe(monkeypatch):
 
     calls = []
     monkeypatch.setattr(main_module, "get_embeddings", lambda: calls.append(1))
-    asyncio.run(main_module._startup())
+
+    async def _run_startup():
+        async with main_module._lifespan(main_module.app):
+            pass
+
+    asyncio.run(_run_startup())
     assert calls == [1]

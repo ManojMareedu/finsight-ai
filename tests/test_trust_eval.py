@@ -1,0 +1,171 @@
+"""Network-free tests for the RAG trust evaluation (src/evaluation/trust_eval.py)
+and the Langfuse generation recorded by llm_client.chat()."""
+
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import src.utils.llm_client as llm_client
+from src.evaluation import trust_eval as t
+
+FILLER = " ".join(["The company sells products to customers in many markets worldwide."] * 40)
+
+
+def test_filing_text_drops_inline_xbrl_header():
+    html = (
+        "<html><body><div style='display:none'><ix:header><ix:hidden>"
+        "us-gaap:RevenueMember dei:FiscalYear</ix:hidden></ix:header></div>"
+        "<div>Item 1A. Risk Factors</div><p>Real <span>prose</span> here.</p></body></html>"
+    )
+    text = t.filing_text(html)
+    assert "us-gaap" not in text
+    assert "Item 1A. Risk Factors\nReal prose here." in text
+
+
+def test_split_sections_prefers_body_over_table_of_contents():
+    text = "\n".join(
+        [
+            "Item 1. Business",
+            "Item 1A. Risk Factors",
+            "Item 7. Management's Discussion",
+            "PART I",
+            "Item 1. Business",
+            FILLER,
+            "Item 1A. Risk Factors",
+            "Our supply chain may be disrupted. " + FILLER,
+            "See Item 7 of this Form 10-K for more detail. "
+            + FILLER,  # cross-reference, not heading
+        ]
+    )
+    text += "\nItem 8. Financial Statements\n" + FILLER
+    text += "\nItem 1: Financial Statements\nNote text. " + FILLER * 3  # stray heading in notes
+    sections = t.split_sections(text)
+    assert sections["1"] == FILLER
+    assert sections["1A"].startswith("Our supply chain may be disrupted.")
+    assert "See Item 7" in sections["1A"]
+
+
+def test_section_plan_fills_target_without_repeating_a_section():
+    plan = t.section_plan(24)
+    assert sum(map(len, plan)) == t.TARGET_ITEMS
+    assert all(len(set(p)) == len(p) for p in plan)
+    assert all(s in t.SECTION_TITLES for p in plan for s in p)
+
+
+def test_evidence_found_survives_chunk_boundary_and_extraction_differences():
+    evidence = (
+        "The Company relies on single-source suppliers for certain components, "
+        "and supply interruptions could materially affect its results of operations."
+    )
+    # Production's cleaner splits inline spans onto lines; tokens still match.
+    assert t.evidence_found(
+        evidence,
+        "intro. The Company relies on single-source suppliers ,"
+        " for certain components, and supply interruptions could "
+        "materially affect its results of operations. More.",
+    )
+    # A chunk holding only the second half (chunk boundary) still counts...
+    tail = evidence[len(evidence) // 2 - 5 :]
+    assert t.evidence_found(evidence, "unrelated words " + tail)
+    # ...but a chunk sharing only a few words does not.
+    assert not t.evidence_found(evidence, "The Company relies on many partners.")
+    assert t.evidence_rank(evidence, ["nothing here", evidence]) == 2
+
+
+def test_verify_item_rejects_paraphrased_evidence_and_ungrounded_answer():
+    passage = (
+        "Acme designs rockets. Acme sells rockets to coyotes through direct channels worldwide."
+    )
+    good = {
+        "question": "How does Acme sell its rockets?",
+        "answer": "Acme sells rockets to coyotes through direct channels.",
+        "evidence": "Acme sells rockets to coyotes through direct channels worldwide.",
+    }
+    assert t.verify_item(good, passage, "Acme") is None
+    assert "verbatim" in t.verify_item(
+        {**good, "evidence": "Acme markets rockets to coyotes via direct sales globally."},
+        passage,
+        "Acme",
+    )
+    assert "grounded" in t.verify_item(
+        {**good, "answer": "Acme sells satellites through resellers in Europe."}, passage, "Acme"
+    )
+
+
+def test_failure_cause_follows_pipeline_order():
+    base = {"answered": True, "in_corpus": True, "evidence_rank": 2, "abstained": False}
+    assert t.failure_cause({**base, "answered": False}) == "no answer (LLM error or empty)"
+    assert "ingestion" in t.failure_cause({**base, "in_corpus": False, "evidence_rank": None})
+    assert "ranking" in t.failure_cause({**base, "evidence_rank": None})
+    assert "abstained" in t.failure_cause({**base, "abstained": True})
+    assert "not grounded" in t.failure_cause({**base, "faithfulness": 0.2})
+
+
+def _report(hit8, faith):
+    return {
+        "retrieval": {"evidence_hit@8": {"value": hit8}, "mrr": {"value": 0.5}},
+        "ragas": {"faithfulness": {"value": faith}},
+    }
+
+
+def test_gate_fails_on_drop_and_on_metric_that_stopped_scoring():
+    base = _report(0.8, 0.9)
+    assert t.gate(_report(0.78, 0.88), base, t.GATED) == []  # within tolerance
+    assert any("evidence_hit@8" in f for f in t.gate(_report(0.6, 0.9), base, t.GATED))
+    assert any("not scored" in f for f in t.gate(_report(0.8, None), base, t.GATED))
+    assert t.gate(_report(0.8, None), base, t.RETRIEVAL_GATED) == []
+
+
+def test_assert_free_blocks_paid_models():
+    t.assert_free("google/gemma-4-31b-it:free", "openrouter/free")
+    try:
+        t.assert_free("openai/gpt-4o")
+    except t.CostGuardError:
+        return
+    raise AssertionError("paid model was allowed")
+
+
+def test_chat_records_langfuse_generation_with_served_model_and_usage(monkeypatch):
+    from src.observability import tracer
+
+    response = SimpleNamespace(
+        model="google/gemma-4-31b-it:free",
+        usage=SimpleNamespace(prompt_tokens=120, completion_tokens=30),
+        choices=[SimpleNamespace(message=SimpleNamespace(content="ok"))],
+    )
+    client = MagicMock()
+    client.chat.completions.create.return_value = response
+    monkeypatch.setattr(llm_client, "get_llm_client", lambda: client)
+    exported = []
+    exporter = MagicMock()
+    exporter.add.side_effect = lambda span, end_ns, error: exported.append((span, error))
+    monkeypatch.setattr(tracer, "get_exporter", lambda: exporter)
+
+    root = tracer.start_trace("rag_qa", session_id="run-1")
+    token = tracer.current_trace.set(root)
+    try:
+        assert llm_client.chat([{"role": "user", "content": "hi"}], model="openrouter/free") == "ok"
+    finally:
+        tracer.current_trace.reset(token)
+
+    ((span, error),) = exported
+    assert error is None
+    assert (span.parent_id, span.trace_id, span.session_id) == (
+        root.span_id,
+        root.trace_id,
+        "run-1",
+    )
+    assert span.attributes["langfuse.observation.type"] == "generation"
+    assert span.attributes["langfuse.observation.model.name"] == "google/gemma-4-31b-it:free"
+    assert span.attributes["langfuse.observation.usage_details"] == '{"input": 120, "output": 30}'
+
+
+def test_exporter_is_a_no_op_without_keys(monkeypatch):
+    from src.observability import tracer
+
+    exporter = tracer.Exporter()
+    exporter.enabled = False
+    post = MagicMock()
+    monkeypatch.setattr(tracer.requests, "post", post)
+    exporter.add(tracer.start_trace("x"), 1, None)
+    exporter.flush()
+    post.assert_not_called()

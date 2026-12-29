@@ -1,0 +1,84 @@
+{
+  "timestamp": "2026-12-10T11:29:37.538917+00:00",
+  "items": 6,
+  "rows": 18,
+  "thresholds": {
+    "pairwise": 0.9,
+    "coverage": 0.9
+  },
+  "judges": {
+    "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free": {
+      "coverage": {
+        "faithfulness": 1.0,
+        "answer_relevancy": 1.0
+      },
+      "faithfulness_mean": {
+        "grounded": 0.6667,
+        "fabricated": 0.528,
+        "other_company": 0.0
+      },
+      "answer_relevancy_mean": {
+        "grounded": 0.9123,
+        "fabricated": 0.7931,
+        "other_company": 0.1471
+      },
+      "faithfulness_grounded_vs_fabricated": {
+        "value": 0.75,
+        "pairs": 6
+      },
+      "faithfulness_grounded_vs_other": {
+        "value": 0.8333,
+        "pairs": 6
+      },
+      "relevancy_grounded_vs_other": {
+        "value": 1.0,
+        "pairs": 6
+      },
+      "false_alarm_rate": 0.3333,
+      "passed": false,
+      "score": [
+        0.75,
+        1.0
+      ]
+    },
+    "openrouter:meta/muse-ember-1.1:free": {
+      "coverage": {
+        "faithfulness": 1.0,
+        "answer_relevancy": 1.0
+      },
+      "faithfulness_mean": {
+        "grounded": 0.8,
+        "fabricated": 0.8098,
+        "other_company": 0.0
+      },
+      "answer_relevancy_mean": {
+        "grounded": 0.8545,
+        "fabricated": 0.8144,
+        "other_company": 0.1345
+      },
+      "faithfulness_grounded_vs_fabricated": {
+        "value": 0.6667,
+        "pairs": 6
+      },
+      "faithfulness_grounded_vs_other": {
+        "value": 0.9167,
+        "pairs": 6
+      },
+      "relevancy_grounded_vs_other": {
+        "value": 1.0,
+        "pairs": 6
+      },
+      "false_alarm_rate": 0.1667,
+      "passed": false,
+      "score": [
+        0.6667,
+        1.0
+      ]
+    }
+  },
+  "selected": null,
+  "openrouter_usage_usd": {
+    "before": 0.0,
+    "after": 0.0
+  }
+}

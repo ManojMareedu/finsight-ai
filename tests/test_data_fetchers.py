@@ -370,3 +370,24 @@ def test_latest_10k_does_not_fetch_older_pages_when_recent_has_one(monkeypatch):
         }
     }
     assert df._latest_10k(data)[0] == "0000320193-25-000073"
+
+
+def test_clean_filing_text_drops_hidden_inline_xbrl_header():
+    # Real 10-Ks open with a hidden <ix:header> of XBRL contexts. Stripping only
+    # its tags kept the contents, which filled the 150k-char ingestion budget
+    # with "us-gaap:...Member" tokens instead of filing prose.
+    raw = (
+        "<html><body><div style='display:none'><ix:header><ix:hidden>"
+        "<ix:nonNumeric name='dei:AmendmentFlag'>false</ix:nonNumeric>"
+        "us-gaap:CommonStockMember us-gaap:RetainedEarningsMember</ix:hidden>"
+        "<ix:resources><xbrli:context id='c-1'>0000019617 2025-12-31</xbrli:context>"
+        "</ix:resources></ix:header></div>"
+        "<p>The Firm is a leading financial services company with operations worldwide.</p>"
+        "<p>Revenue was <ix:nonFraction name='us-gaap:Revenues'>182,447</ix:nonFraction> "
+        "million for the year.</p></body></html>"
+    )
+    text = df._clean_filing_text(raw)
+    assert "us-gaap:CommonStockMember" not in text
+    assert "0000019617 2025-12-31" not in text
+    assert "The Firm is a leading financial services company" in text
+    assert "182,447" in text  # inline facts in the body keep their values

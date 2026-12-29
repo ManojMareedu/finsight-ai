@@ -17,11 +17,13 @@ the pinned URL, so committing them buys nothing but repo weight.
     python -m src.evaluation.dataset ingest   # ingest the pinned filings
     python -m src.evaluation.dataset check    # offline integrity check (CI gate)
 """
+
 import argparse
 import datetime
 import json
 import logging
 import os
+import time
 from typing import Any, Optional, cast
 
 import requests
@@ -404,35 +406,90 @@ def build_golden(snapshot: dict) -> list[dict]:
     return items + _manual_items(snapshot)
 
 
+# Pinned 10-K primary documents, downloaded once. CI caches this directory with
+# actions/cache keyed on snapshot.json, so SEC is contacted only on a cold cache.
+FILING_CACHE_DIR = os.path.join("data", "eval_cache", "filings")
+# At most 5 requests/second to SEC on a cold cache (SEC's ceiling is 10).
+FETCH_INTERVAL_S = 0.2
+# The smallest pinned 10-K is 1.5 MB and every one ends in </html>. Anything
+# smaller, or cut off before its closing tag, is a partial download.
+MIN_FILING_BYTES = 500_000
+_last_fetch = 0.0
+
+
+class IngestError(RuntimeError):
+    """One or more pinned filings could not be fetched or ingested in full."""
+
+
+def pinned_filings() -> list[dict]:
+    """The pinned 10-K filings the evaluation corpus is built from."""
+    return [e for e in load_snapshot()["companies"] if e["form"] == "10-K"]
+
+
+def _is_complete(html: str) -> bool:
+    return len(html.encode()) >= MIN_FILING_BYTES and "</html>" in html[-2000:].lower()
+
+
+def fetch_pinned_filing(entry: dict) -> str:
+    """A pinned filing's HTML from the cache, else from SEC (cached afterwards).
+
+    Raises IngestError on a partial download, so it is never cached or ingested.
+    """
+    global _last_fetch
+    path = os.path.join(FILING_CACHE_DIR, entry["accession"] + ".htm")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            cached = f.read()
+        if _is_complete(cached):
+            return cached
+    wait = FETCH_INTERVAL_S - (time.monotonic() - _last_fetch)
+    if wait > 0:
+        time.sleep(wait)
+    _last_fetch = time.monotonic()
+
+    def _fetch() -> requests.Response:
+        r = requests.get(entry["url"], headers=_edgar_headers(), timeout=60)
+        r.raise_for_status()
+        return r
+
+    html = retry_with_backoff(_fetch).text
+    if not _is_complete(html):
+        raise IngestError(f"partial download for {entry['company']}: {len(html.encode())} bytes")
+    os.makedirs(FILING_CACHE_DIR, exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(html)
+    os.replace(tmp, path)
+    return html
+
+
 def ingest_snapshot(chroma_dir: str) -> int:
-    """Ingest the pinned filings with production's chunking so retrieval
+    """Ingest the pinned 10-Ks with production's chunking so retrieval
     measures the shipped configuration. Kept here rather than in
-    src/rag/ingestion.py because that path always fetches the latest filing."""
+    src/rag/ingestion.py because that path always fetches the latest filing.
+
+    Raises IngestError naming how many filings are missing if any fetch fails
+    or comes back partial: a short corpus must never be scored as if whole.
+    """
     import chromadb
 
     from src.rag.embeddings import get_embeddings
     from src.rag.ingestion import clean_sec_text, splitter
 
-    snapshot = load_snapshot()
+    entries = pinned_filings()
     client = chromadb.PersistentClient(path=chroma_dir)
     collection = client.get_or_create_collection(
         name="financial_filings", metadata={"hnsw:space": "cosine"}
     )
     embeddings_model = get_embeddings()
 
-    total = 0
-    for entry in snapshot["companies"]:
-        _throttle_edgar()
-
-        def _fetch() -> requests.Response:
-            r = requests.get(entry["url"], headers=_edgar_headers(), timeout=60)
-            r.raise_for_status()
-            return r
-
+    total, missing = 0, []
+    for entry in entries:
         try:
-            raw = retry_with_backoff(_fetch).text
-        except Exception as e:  # noqa: BLE001 - one bad filing must not stop the corpus
-            logger.warning("Fetch failed for %s: %s", entry["company"], e)
+            raw = fetch_pinned_filing(entry)
+        except Exception as e:  # noqa: BLE001 - collect every failure, then fail loudly
+            logger.error("Fetch failed for %s: %s", entry["company"], e)
+            missing.append(entry["company"])
             continue
 
         text = clean_sec_text(_clean_filing_text(raw)[:MAX_FILING_CHARS])
@@ -449,6 +506,13 @@ def ingest_snapshot(chroma_dir: str) -> int:
             ],
         )
         texts = [c.page_content for c in chunks]
+        if not texts:
+            logger.error("No text extracted for %s", entry["company"])
+            missing.append(entry["company"])
+            continue
+        # Ids are positional, so a re-ingest that yields fewer chunks would
+        # leave the old tail behind as stale context. Replace, don't merge.
+        collection.delete(where={"company": entry["company"]})
         collection.upsert(
             ids=[f"{entry['cik']}_{i}" for i in range(len(texts))],
             embeddings=cast(Any, embeddings_model.embed_documents(texts)),
@@ -457,6 +521,11 @@ def ingest_snapshot(chroma_dir: str) -> int:
         )
         total += len(texts)
         logger.info("Ingested %d chunks for %s", len(texts), entry["company"])
+    if missing:
+        raise IngestError(
+            f"INGEST FAILED: {len(missing)} of {len(entries)} filings missing "
+            f"({', '.join(missing)})"
+        )
     return total
 
 
@@ -527,7 +596,11 @@ def main() -> int:
     if args.command == "ingest":
         from src.utils.config import get_settings
 
-        print(f"Ingested {ingest_snapshot(get_settings().chroma_persist_dir)} chunks")
+        try:
+            print(f"Ingested {ingest_snapshot(get_settings().chroma_persist_dir)} chunks")
+        except IngestError as e:
+            print(e)
+            return 1
         return 0
 
     problems = check(load_golden(), load_snapshot())

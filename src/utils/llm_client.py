@@ -7,6 +7,7 @@ from typing import Optional
 from openai import APIConnectionError, APITimeoutError, OpenAI
 
 from src.observability.llm_metering import record_llm_call
+from src.observability.tracer import current_trace, generation_attributes, start_trace
 from src.utils.config import get_settings
 from src.utils.retry import backoff_delay, retry_with_backoff
 
@@ -86,41 +87,41 @@ def chat(messages: list, model: Optional[str] = None, attempts: int = 3) -> str:
 
     normalized = _normalize_messages(messages)
 
-    # Langfuse tracing — optional, degrades gracefully if keys not set
-    tracer = None
-    trace = None
-    try:
-        from src.observability.tracer import get_tracer
-
-        tracer = get_tracer()
-        trace = tracer.trace(
-            name="llm_chat",
-            metadata={"model": model_name},
-        )
-    except Exception:
-        pass
+    # Langfuse: one generation per chat() call, carrying the model that actually
+    # answered, its token usage and its latency (retries included). Nested under
+    # current_trace when a caller set one; a no-op without Langfuse keys.
+    parent = current_trace.get()
+    generation = parent.child("llm_chat") if parent else start_trace("llm_chat")
+    generation.attributes.update(generation_attributes(model_name, None, None))
 
     def _call():
         response = client.chat.completions.create(
             model=model_name,
             messages=normalized,
             max_tokens=2048,
+            temperature=settings.llm_temperature,
         )
-        record_llm_call(model_name, getattr(response, "usage", None))
+        # A router slug (openrouter/free) serves a different model per call: log
+        # the one that answered so an eval can attribute its numbers.
+        served = getattr(response, "model", None) or model_name
+        usage = getattr(response, "usage", None)
+        record_llm_call(served, usage)
+        generation.attributes.update(
+            generation_attributes(
+                served,
+                getattr(usage, "prompt_tokens", None),
+                getattr(usage, "completion_tokens", None),
+            )
+        )
         return response.choices[0].message.content or ""
 
     try:
         output = retry_with_backoff(_call, attempts=attempts, is_retryable=_llm_retryable)
     except Exception as e:
         logger.error(f"LLM call failed (model={model_name}): {e}")
+        generation.end(error=str(e))
         raise
-
-    if trace:
-        try:
-            trace.update(output=output)
-            trace.end()
-        except Exception:
-            pass
+    generation.end()
 
     return output
 
