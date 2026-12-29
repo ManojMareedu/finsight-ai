@@ -127,8 +127,12 @@ def _chain(step: str) -> list[str]:
     approved = usable(s.risk_models if step == "risk" else s.synthesis_models)
     # primary_model is the owner's explicit choice, so it is not filtered by the
     # daily list; if it is gone it fails in under a second and the chain moves on.
-    models = dict.fromkeys([*filter(None, [s.primary_model]), *approved, FREE_ROUTER])
-    return [m for m in models if not _cooling_down(m)]
+    models = list(dict.fromkeys([*filter(None, [s.primary_model]), *approved, FREE_ROUTER]))
+    # With every model resting, still try the one that has rested longest: a short
+    # outage must not close the app for the whole cooldown.
+    return [m for m in models if not _cooling_down(m)] or [
+        min(models, key=lambda m: _failures[m][1])
+    ]
 
 
 # --- Asking it ---------------------------------------------------------------
@@ -214,7 +218,8 @@ def chat(
         if left < settings.llm_min_attempt_s:
             tried.append("out of time")
             break
-        limit = left if fixed else min(left, settings.llm_attempt_timeout_s)
+        full_turn = settings.ragas_timeout if fixed else settings.llm_attempt_timeout_s
+        limit = min(left, full_turn)
         started = time.monotonic()
         try:
             text, served = _ask(name, normalized, limit, generation)
@@ -230,10 +235,14 @@ def chat(
                 f"after {time.monotonic() - started:.1f}s): {type(e).__name__}: {str(e)[:300]}"
             )
             status = getattr(e, "status_code", None)
-            if status == 401:  # the key, not the model: every other one fails too
+            # The key or the account's own request limit, not the model: every other
+            # one fails too, and none of them is to blame.
+            if status == 401 or (status == 429 and "free-models-per-" in str(e)):
                 break
             if not fixed:
-                _record(name, ok=False)
+                # Cut off early by our clock is not the model's failure either.
+                if not (isinstance(e, TimeoutError) and limit < full_turn):
+                    _record(name, ok=False)
             elif status in (400, 402, 403, 404):
                 break  # asking the same model again cannot help
             elif i < len(candidates) - 1:

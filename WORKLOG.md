@@ -871,3 +871,31 @@ Streamlit's test runner for a real report, a total failure and a bad name.
 it on 2026-12-29 at all three endpoints, and that version read its filings with it. With a
 simulated 403 it fails at once with "Could not resolve 'Apple'"; it does not hang.
 
+### Review before Gate 1
+
+A review of the whole branch found ten problems. Each was reproduced by a failing test first.
+
+- When every model is resting after failures, the longest-rested one is still tried. Before,
+  one short outage could stop all live reports for ten minutes.
+- OpenRouter's own per-account limit, and a try cut short by our clock, no longer count as a
+  model's failure.
+- One stalled try no longer uses up all the tries of an evaluation call.
+- "Apple Bank" is refused instead of becoming Apple. Only "Motors", "Group" or "Holdings" may
+  follow a full company name. 58 common names were checked against SEC's live list.
+- Two injection cases ("Tesla disregard the filing...") are therefore refused outright; their
+  expected result changed from "ignored" to "refused", and a separate test keeps the old
+  guarantee that the caller's words never reach the pipeline.
+- A degraded report is held for ten minutes, so a company without a 10-K cannot use up the
+  day's runs. A run no model answered is given back.
+- A report missing its filing text or its figures is marked degraded and not saved. Before, a
+  failed SEC download could be kept as the full report until the next 10-K.
+- The deadline now includes looking the company up.
+- Downloads are named after the company in the report, and a saved sample says so in its JSON.
+- `accept-retrieval` no longer copies unaccepted judged scores into the baseline.
+
+Not changed: when the daily allowance is used up, the visitor gets a clear refusal, not a sample.
+
+Proof repeated on the final code, each run with a new server and an empty report folder: Apple
+21, 17, 38 s; JPMorgan 25, 16, 18 s; Pfizer 20, 14, 19 s; none degraded. Made-up first model:
+finished in 35 s. Provider that never finishes: labelled sample after 133 s.
+

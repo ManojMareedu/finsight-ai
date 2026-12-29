@@ -431,8 +431,9 @@ returned a report and are timed below.** Full report:
 Wall clock: **44.9s mean, 91.4s p95 per report** on the free tier, over 14 reports.
 
 This run predates the fallback chain and the fixed refusal scoring (a crash used to count
-as a correct refusal), and has not been repeated. On 2026-12-29, nine uncached local reports
-(Apple, JPMorgan, Pfizer, three each) took 12 to 28 s and none was degraded.
+as a correct refusal), and has not been repeated. On 2026-12-29, 18 uncached local reports
+(Apple, JPMorgan, Pfizer, six each) took 12 to 38 s and none was degraded. JPMorgan's signal
+was BUY in three of its six and HOLD in the other three, so do not rely on a single signal.
 
 What changed between the two runs:
 
@@ -536,7 +537,7 @@ Audited 2026-12-10, at no cost. The full audit record (coverage ledger, findings
 | Secrets on the live Space | HF API, read-only, owner token | The OpenRouter key and model settings are Space **Secrets**; there are no public variables |
 | Dependency vulnerabilities | `pip-audit` | 269 advisories in 39 packages → **26 in 13**, after upgrading everything within the compatible lines and pinning every version exactly. The rest need major migrations and are not reachable from FinSight's code (TODO P2-8) |
 | Secrets or personal data in Langfuse traces | All 672 observations of a run read back through the Langfuse API | No key values, key patterns, emails, prompts or outputs. Spans carry the model name, token counts, latency and session id only |
-| Prompt injection | 8-item set, `src/evaluation/injection_set.json`, run in CI by `tests/test_security.py` | 6 refused at the API (422) before any model call. 2 accepted, but the caller's text never reaches a prompt (see input validation below) |
+| Prompt injection | 8-item set, `src/evaluation/injection_set.json`, run in CI by `tests/test_security.py` | All 8 refused at the API (422) before any model call. For an accepted name, the caller's text never reaches a prompt (see input validation below) |
 | Container | Dockerfile review + `docker build` | Base image `python:3.11-slim`; runs as non-root uid 1000; `.env` and local tooling directories are excluded from the build context |
 
 **Fixed (medium)**

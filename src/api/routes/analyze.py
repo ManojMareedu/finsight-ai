@@ -124,8 +124,18 @@ def _check_rate_limit(request: Request) -> None:
 _MAX_CACHE_ENTRIES = 500
 _report_cache: dict[str, tuple[str, dict]] = {}
 
+# Degraded reports are held briefly and never saved. Long enough that repeated
+# requests for a company without a 10-K do not use up everyone's daily runs, short
+# enough that a report spoiled by an outage gets a new try.
+_DEGRADED_TTL_S = 600.0
+_degraded_reports: dict[str, tuple[float, dict]] = {}
+_now = time.monotonic
+
 
 def _cached_report(cik: str) -> dict | None:
+    held_at, held = _degraded_reports.get(cik, (0.0, None))
+    if held and _now() - held_at < _DEGRADED_TTL_S:
+        return held
     cached = _report_cache.get(cik)
     if cached is None:
         saved = report_store.load(cik)
@@ -147,10 +157,10 @@ def _cached_report(cik: str) -> dict | None:
 
 
 def _store_report(cik: str, report: dict) -> None:
-    # A degraded report is shown once, not kept: the next visitor deserves a new
-    # try instead of the same half-empty page until the next 10-K.
     if report.get("degraded"):
+        _degraded_reports[cik] = (_now(), report)
         return
+    _degraded_reports.pop(cik, None)
     report_store.save(cik, report)
     if len(_report_cache) >= _MAX_CACHE_ENTRIES:
         _report_cache.pop(next(iter(_report_cache)))  # evict oldest inserted
@@ -183,9 +193,21 @@ def _spend_daily_budget() -> None:
         _budget["runs"] += 1
 
 
+def _refund_daily_budget() -> None:
+    """Give back a run no model answered: an outage must not use up the day."""
+    with _budget_lock:
+        _budget["runs"] = max(_budget["runs"] - 1, 0)
+
+
 def _run_pipeline(company: str, ticker: str):
-    """Resolve + cache check + workflow.invoke. Runs on a worker thread — see
-    asyncio.to_thread calls below — so it must not touch the event loop."""
+    """Resolve + cache check + workflow.invoke, all inside one deadline. Runs on a
+    worker thread — see asyncio.to_thread calls below — so it must not touch the
+    event loop."""
+    with report_deadline(get_settings().report_deadline_s):
+        return _resolve_and_run(company, ticker)
+
+
+def _resolve_and_run(company: str, ticker: str):
     # Resolve first: a name that is refused here has cost no model call, so it
     # must not use up a run everyone shares (the per-visitor limit still counts it).
     cik, company, ticker = resolve_company(company, ticker)
@@ -211,8 +233,11 @@ def _run_pipeline(company: str, ticker: str):
         "degraded": False,
         "final_report": None,
     }
-    with report_deadline(get_settings().report_deadline_s):
+    try:
         result = workflow.invoke(state)
+    except AllModelsFailedError:
+        _refund_daily_budget()
+        raise
     report = result.get("final_report")
     if report:
         _store_report(cik, report)

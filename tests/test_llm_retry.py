@@ -239,3 +239,53 @@ def test_hidden_reasoning_is_switched_off(provider, monkeypatch):
     completions.create = lambda **kw: sent.update(kw) or original(**kw)
     llm.chat(MESSAGES)
     assert sent["extra_body"] == {"reasoning": {"enabled": False}}
+
+
+def test_when_every_model_is_resting_the_longest_rested_one_is_still_tried(provider):
+    called = provider(
+        {"t/a:free": ["", "", GOOD], "t/b:free": ["", ""], "openrouter/free": ["", ""]}
+    )
+    for _ in range(2):
+        with pytest.raises(llm.AllModelsFailedError):
+            llm.chat(MESSAGES)
+    assert llm.chat(MESSAGES) == GOOD, "a short outage must not close the app for ten minutes"
+    assert called[6:] == ["t/a:free"], "one try, not the whole failing chain again"
+
+
+def test_our_own_request_limit_is_not_blamed_on_the_models(provider):
+    """OpenRouter's per-account limit refuses every free model alike."""
+
+    class _AccountLimit(_HttpError):
+        def __str__(self):
+            return "Error code: 429 - Rate limit exceeded: free-models-per-min."
+
+    called = provider({"t/a:free": _AccountLimit(429)})
+    with pytest.raises(llm.AllModelsFailedError):
+        llm.chat(MESSAGES)
+    assert called == ["t/a:free"] and llm._failures == {}
+
+
+def test_a_model_given_too_little_time_is_not_marked_as_failing(provider):
+    def stall():
+        threading.Event().wait(2)
+        return GOOD
+
+    provider(
+        {"t/a:free": stall, "t/b:free": stall},
+        llm_attempt_timeout_s=0.4,
+        llm_chain_timeout_s=0.6,
+        llm_min_attempt_s=0.1,
+    )
+    with pytest.raises(llm.AllModelsFailedError):
+        llm.chat(MESSAGES)
+    assert list(llm._failures) == ["t/a:free"], "t/b only got the 0.2 s that were left"
+
+
+def test_one_stalled_try_does_not_eat_an_evaluations_other_tries(provider):
+    def stall():
+        threading.Event().wait(5)
+        return GOOD
+
+    called = provider({"t/x:free": [stall, GOOD]}, ragas_timeout=1, llm_min_attempt_s=0.1)
+    assert llm.chat(MESSAGES, model="t/x:free") == GOOD
+    assert called == ["t/x:free"] * 2

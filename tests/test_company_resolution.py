@@ -83,3 +83,16 @@ def test_an_unreachable_sec_list_is_not_blamed_on_the_name(monkeypatch):
     monkeypatch.setattr(df, "_get_edgar_tickers", _down)
     with pytest.raises(df.CompanyLookupUnavailableError):
         resolve_company("Apple")
+
+
+@pytest.mark.parametrize("name", ["Apple Bank", "Pfizer Animal Hospital", "Alphabet Soup Kitchen"])
+def test_a_longer_name_is_not_the_company_it_starts_with(name):
+    with pytest.raises(CompanyNotResolvedError):
+        resolve_company(name)
+
+
+@pytest.mark.parametrize(
+    "name,title", [("Tesla Motors", "Tesla, Inc."), ("Pfizer Group", "PFIZER INC")]
+)
+def test_a_generic_last_word_does_not_hide_the_company(name, title):
+    assert resolve_company(name).title == title

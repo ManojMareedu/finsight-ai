@@ -195,3 +195,23 @@ def test_accepting_retrieval_keeps_the_judged_scores_and_says_when_each_was_meas
         "retrieval": "2026-12-29: why",
         "everything else": "2026-12-10",
     }
+
+
+def test_accepting_retrieval_does_not_accept_a_worse_judged_run(monkeypatch, tmp_path):
+    def result(faithfulness):
+        base = json.load(open(t.BASELINE_PATH))
+        base["ragas"]["faithfulness"]["value"] = faithfulness
+        return base
+
+    latest, baseline = tmp_path / "latest.json", tmp_path / "baseline.json"
+    run = tmp_path / "run.json"
+    latest.write_text(json.dumps(result(0.2)))
+    baseline.write_text(json.dumps(result(0.8)))
+    run.write_text(json.dumps({"retrieval": result(0.8)["retrieval"]}))
+    monkeypatch.setattr(t, "LATEST_PATH", str(latest))
+    monkeypatch.setattr(t, "BASELINE_PATH", str(baseline))
+    argv = ["trust_eval", "accept-retrieval", "--from", str(run), "--why", "test"]
+    monkeypatch.setattr("sys.argv", argv)
+    assert t.main() == 0
+    assert json.loads(baseline.read_text())["ragas"]["faithfulness"]["value"] == 0.8
+    assert json.loads(latest.read_text())["ragas"]["faithfulness"]["value"] == 0.2

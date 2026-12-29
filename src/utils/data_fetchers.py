@@ -132,6 +132,10 @@ _FILLER_WORDS = {
 }
 
 
+# Words people add to a company's name without meaning another company.
+_GENERIC_LAST_WORDS = {"motors", "group", "holdings"}
+
+
 def _name_words(name: str) -> list[str]:
     """A name reduced to the words that identify the issuer, so "Coca-Cola" and
     "COCA COLA CO", or "Ford Motor Company" and "FORD MOTOR CO", compare equal."""
@@ -187,8 +191,8 @@ def get_company_cik(company_name: str) -> Optional[str]:
         lambda t: t[: len(name)] == name,  # "JPMorgan" -> "JPMORGAN CHASE & CO"
         lambda t: _contains_words(t, name),  # "Lauder" -> "ESTEE LAUDER COMPANIES"
         lambda t: len(joined) >= 4 and "".join(t).startswith(joined),  # "Citi" -> "CITIGROUP"
-        # "Tesla Motors" -> "Tesla, Inc.": the whole title opens the typed name.
-        lambda t: len("".join(t)) >= 4 and name[: len(t)] == t,
+        # "Tesla Motors" -> "Tesla, Inc.", but "Apple Bank" is not Apple.
+        lambda t: name[-1] in _GENERIC_LAST_WORDS and name[:-1] == t,
     )
     for rule in rules:
         for title_words, cik in titles:

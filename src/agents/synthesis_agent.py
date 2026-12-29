@@ -245,7 +245,11 @@ def synthesis_agent(state: DueDiligenceState) -> dict:
     report.disclaimer = DueDiligenceReport.model_fields["disclaimer"].default
 
     # Degradation is part of the report, not just an input to confidence.
-    report.degraded = state.get("degraded", False)
+    # A report missing a whole source (a failed SEC download) counts too, or it
+    # would be saved as this company's full report until its next 10-K.
+    report.degraded = bool(
+        state.get("degraded") or not financial_metrics or not state.get("retrieved_context")
+    )
 
     # Confidence score comes from measurable signals, not the LLM's guess
     # (dropped entirely rather than blended — see _compute_confidence).

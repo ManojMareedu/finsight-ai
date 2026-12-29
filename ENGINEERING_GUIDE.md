@@ -211,7 +211,9 @@ Still live:
   return `{"iterations": 1}` to increment, never a running total.
 - Evaluations name one model (`EVAL_MODEL`, or `pin_model`) and never fall back, so every
   score belongs to a known model.
-- Company resolution goes through `resolve_company` only; reports are cached by CIK.
+- Company resolution goes through `resolve_company` only; reports are cached by CIK. A
+  degraded report (including one missing its filing text or its EDGAR figures) is held in
+  memory for ten minutes and never saved.
 - Keep the four-agent contract intact: each node returns a partial state dict.
 - `research_agent` replaces `company_name` in state with the SEC's registered
   title for the resolved CIK, and rejects a `company_ticker` whose CIK differs

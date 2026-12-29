@@ -212,8 +212,8 @@ Fixed on `reliability` as they are reached; each is checked off in place.
   live 10-K over the pinned chunks. Affects evaluation results, not the demo.
 - [x] **P1-25 · Trust-eval answers can be credited to the wrong model** when
   `RAGAS_JUDGE_PROVIDER=ollama`. DONE: one `answer_model()` names it everywhere.
-- [ ] **P1-26 · The investment signal is not stable.** JPMorgan gave HOLD, BUY, HOLD in three
-  runs on 2026-12-29 at temperature 0. Measure with `report_eval` before relying on it.
+- [ ] **P1-26 · The investment signal is not stable.** JPMorgan gave BUY 3 times and HOLD 3
+  times in six runs on 2026-12-29 at temperature 0; Microsoft gave BUY, then STRONG_BUY. Measure with `report_eval` before relying on it.
 - [ ] **P1-27 · The judge model answers 404.** Nemotron 3 Ultra failed at every try on
   2026-12-29. A judged `trust_eval` run is blocked until a judge is chosen with `judge-check`.
 - [ ] **P2-20 · An overrun model call is abandoned, not cancelled.** Its thread lives until

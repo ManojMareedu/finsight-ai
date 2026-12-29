@@ -50,3 +50,11 @@ def _no_saved_reports(monkeypatch, tmp_path):
     import src.utils.report_store as store
 
     monkeypatch.setattr(store, "_path", lambda cik: str(tmp_path / "saved" / f"{int(cik)}.json"))
+
+
+@pytest.fixture(autouse=True)
+def _no_held_reports(monkeypatch):
+    """Nor may one test's degraded report answer another test's request."""
+    import src.api.routes.analyze as route
+
+    monkeypatch.setattr(route, "_degraded_reports", {}, raising=False)

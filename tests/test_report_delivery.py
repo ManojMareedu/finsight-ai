@@ -201,3 +201,62 @@ def test_a_damaged_saved_file_is_ignored():
     with open(store._path("78003"), "w") as f:
         f.write('{"company_na')
     assert store.load("78003") is None
+
+
+def test_a_degraded_report_is_reused_for_ten_minutes_only(monkeypatch):
+    """Toyota files no 10-K, so its report is always degraded: 40 requests for it
+    used up the day's runs for everyone."""
+    runs = []
+    bad = {**REPORT, "degraded": True}
+    monkeypatch.setattr(route.workflow, "invoke", lambda s: runs.append(1) or {"final_report": bad})
+    now = {"t": 1000.0}
+    monkeypatch.setattr(route, "_now", lambda: now["t"])
+    for _ in range(3):
+        assert client.post("/analyze", json={"company_name": "Pfizer"}).status_code == 200
+    assert len(runs) == 1 and route._budget["runs"] == 1
+    now["t"] += route._DEGRADED_TTL_S + 1
+    client.post("/analyze", json={"company_name": "Pfizer"})
+    assert len(runs) == 2
+
+
+def test_a_report_no_model_could_write_gives_its_daily_run_back(monkeypatch):
+    monkeypatch.setattr(route.workflow, "invoke", _models_down)
+    client.post("/analyze", json={"company_name": "Pfizer"})
+    assert route._budget["runs"] == 0
+
+
+def test_the_deadline_includes_looking_the_company_up(monkeypatch):
+    from src.utils.deadline import remaining
+
+    seen = []
+    real = route.resolve_company
+    monkeypatch.setattr(route, "resolve_company", lambda *a: seen.append(remaining()) or real(*a))
+    monkeypatch.setattr(route.workflow, "invoke", lambda s: {"final_report": dict(REPORT)})
+    client.post("/analyze", json={"company_name": "Pfizer"})
+    assert seen[0] <= get_settings().report_deadline_s
+
+
+@pytest.mark.parametrize("missing", ["financial_metrics", "retrieved_context"])
+def test_a_report_missing_a_source_says_so(monkeypatch, missing):
+    """A failed SEC download used to be saved as Pfizer's full report for a year."""
+    monkeypatch.setattr(
+        syn_module, "structured_chat", lambda messages, schema, used, **k: schema(**REPORT)
+    )
+    monkeypatch.setattr(syn_module, "get_company_cik", lambda c: None)
+    state = {
+        "company_name": "PFIZER INC",
+        "retrieved_context": ["text"],
+        "financial_metrics": {"revenue": "$62.58B"},
+        "degraded": False,
+    }
+    assert syn_module.synthesis_agent(state)["final_report"]["degraded"] is False
+    state[missing] = type(state[missing])()
+    assert syn_module.synthesis_agent(state)["final_report"]["degraded"] is True
+
+
+def test_downloads_carry_the_name_of_the_company_inside():
+    report = {**REPORT, "company_name": "BANK OF AMERICA CORP /DE/"}
+    name, text = ui.json_download(report, saved_from="2026-12-01")
+    assert name.startswith("finsight_BANK_OF_AMERICA_CORP_DE_2") and name.endswith(".json")
+    assert json.loads(text)["saved_sample_from"] == "2026-12-01"
+    assert "saved_sample_from" not in json.loads(ui.json_download(report, saved_from=None)[1])

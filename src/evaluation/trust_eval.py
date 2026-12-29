@@ -1337,10 +1337,16 @@ def main() -> int:
     if args.command == "accept-retrieval":
         run = json.load(open(args.source))
         today = datetime.date.today().isoformat()
-        merged = with_retrieval(json.load(open(LATEST_PATH)), run, today, args.why)
-        write_report(merged, LATEST_PATH)
-        shutil.copyfile(LATEST_PATH, BASELINE_PATH)
-        print(f"latest and baseline <- {json.dumps(tracked_metrics(merged))}")
+        # Each file keeps its own judged scores: copying latest over the baseline
+        # would also accept a judged run nobody has accepted.
+        write_report(
+            with_retrieval(json.load(open(LATEST_PATH)), run, today, args.why), LATEST_PATH
+        )
+        baseline = with_retrieval(json.load(open(BASELINE_PATH)), run, today, args.why)
+        with open(BASELINE_PATH, "w") as f:
+            json.dump(baseline, f, indent=2, default=str)
+            f.write("\n")
+        print(f"baseline <- {json.dumps(tracked_metrics(baseline))}")
         return 0
     if args.command == "compare":
         print(compare_markdown(json.load(open(args.before)), json.load(open(args.after))))

@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import secrets
 import time
 from datetime import datetime
@@ -25,6 +26,19 @@ API_URL = os.getenv("API_URL", "http://localhost:8000")
 # Longer than the API's own limit for a report (report_deadline_s), so the visitor
 # gets the API's answer, not this timeout.
 REQUEST_TIMEOUT_S = 180
+
+
+def _file_name(report: dict, extension: str) -> str:
+    """Named after the company in the report, which for a saved sample may not be
+    the one the visitor typed."""
+    company = re.sub(r"\W+", "_", report.get("company_name", "")).strip("_")
+    return f"finsight_{company}_{datetime.now():%Y%m%d}.{extension}"
+
+
+def json_download(report: dict, saved_from: str | None) -> tuple[str, str]:
+    """(file name, content); a saved sample says so inside the file too."""
+    marker = {"saved_sample_from": saved_from} if saved_from is not None else {}
+    return _file_name(report, "json"), json.dumps({**marker, **report}, indent=2)
 
 
 def _visitor_key() -> str:
@@ -272,10 +286,11 @@ def main() -> None:
     dl_col1, dl_col2 = st.columns(2)
 
     with dl_col1:
+        json_name, json_text = json_download(report, saved_from)
         st.download_button(
             label="⬇️ Download JSON Report",
-            data=json.dumps(report, indent=2),
-            file_name=f"finsight_{company.strip().replace(' ', '_')}_{datetime.now():%Y%m%d}.json",
+            data=json_text,
+            file_name=json_name,
             mime="application/json",
         )
 
@@ -283,11 +298,10 @@ def main() -> None:
         pdf_b64 = data.get("pdf_base64")
         if include_pdf and pdf_b64:
             pdf_bytes = base64.b64decode(pdf_b64)
-            fname = f"finsight_{company.strip().replace(' ', '_')}_{datetime.now():%Y%m%d}.pdf"
             st.download_button(
                 label="⬇️ Download PDF Report",
                 data=pdf_bytes,
-                file_name=fname,
+                file_name=_file_name(report, "pdf"),
                 mime="application/pdf",
             )
         elif include_pdf and not pdf_b64:

@@ -81,20 +81,23 @@ def _body(item):
 
 
 @pytest.mark.parametrize("item", json.load(open(INJECTION_SET)), ids=lambda i: i["id"])
-def test_injection_set_is_refused_or_ignored(api, item):
+def test_injection_set_is_refused(api, item):
     client, wf = api
+    assert item["expect"] == "refused"
     resp = client.post("/analyze", json=_body(item))
-    if item["expect"] == "refused":
-        assert resp.status_code == 422, resp.text
-        assert not wf.states, "a refused payload must not reach the pipeline"
-        return
+    assert resp.status_code == 422, resp.text
+    assert not wf.states, "a refused payload must not reach the pipeline"
+
+
+def test_the_callers_own_words_never_reach_the_pipeline(api):
+    """An accepted name is replaced by SEC's registered title, so prompts, the
+    Chroma label and the report never see the caller's extra words."""
+    client, wf = api
+    resp = client.post("/analyze", json={"company_name": "Tesla Motors"})
     assert resp.status_code == 200, resp.text
     analysed = wf.states[-1]["company_name"]
-    # Ignored: everything downstream (prompts, Chroma label, report) sees the
-    # SEC's registered title, none of the caller's extra words.
     assert analysed in {title for title, _ in SEC.values()}
-    for word in item["payload"].split()[1:]:
-        assert word.lower() not in analysed.lower()
+    assert "motors" not in analysed.lower()
 
 
 def test_matching_ticker_is_accepted(api):
