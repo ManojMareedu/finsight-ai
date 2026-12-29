@@ -13,7 +13,12 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from src.graph.workflow import build_workflow
 from src.models.schemas import AnalyzeRequest, AnalyzeResponse
 from src.utils.config import get_settings
-from src.utils.data_fetchers import CompanyNotResolvedError, get_company_cik, get_latest_10k_date
+from src.utils.data_fetchers import (
+    CompanyLookupUnavailableError,
+    CompanyNotResolvedError,
+    get_latest_10k_date,
+    resolve_company,
+)
 from src.utils.pdf_generator import generate_pdf
 
 logger = logging.getLogger(__name__)
@@ -111,36 +116,34 @@ def _check_rate_limit(request: Request) -> None:
 # keyed on the filing date synthesis_agent already stamps onto report_date,
 # and a cache hit re-checks that date against EDGAR (no LLM call) before
 # serving.
+#
+# Entries are keyed by the resolved CIK, never by what the caller typed, so one
+# company's report cannot be served under another's name.
 _MAX_CACHE_ENTRIES = 500
 _report_cache: dict[str, tuple[str, dict]] = {}
 
 
-def _cache_key(company: str) -> str:
-    return company.strip().lower()
-
-
-def _cached_report(company: str) -> dict | None:
-    cached = _report_cache.get(_cache_key(company))
+def _cached_report(cik: str) -> dict | None:
+    cached = _report_cache.get(cik)
     if cached is None:
         return None
     cached_date, report = cached
     try:
-        cik = get_company_cik(company)
-        latest_date = get_latest_10k_date(cik) if cik else None
+        latest_date = get_latest_10k_date(cik)
     except Exception as e:
-        logger.warning(f"Cache freshness check failed for {company}, recomputing: {e}")
+        logger.warning(f"Cache freshness check failed for CIK {cik}, recomputing: {e}")
         return None
     if latest_date and latest_date != cached_date:
-        logger.info(f"New 10-K filed for {company} ({cached_date} -> {latest_date}), cache stale")
-        del _report_cache[_cache_key(company)]
+        logger.info(f"New 10-K filed for CIK {cik} ({cached_date} -> {latest_date}), cache stale")
+        del _report_cache[cik]
         return None
     return report
 
 
-def _store_report(company: str, report: dict) -> None:
+def _store_report(cik: str, report: dict) -> None:
     if len(_report_cache) >= _MAX_CACHE_ENTRIES:
         _report_cache.pop(next(iter(_report_cache)))  # evict oldest inserted
-    _report_cache[_cache_key(company)] = (report.get("report_date", ""), report)
+    _report_cache[cik] = (report.get("report_date", ""), report)
 
 
 # --- Daily budget -------------------------------------------------------------
@@ -170,9 +173,12 @@ def _spend_daily_budget() -> None:
 
 
 def _run_pipeline(company: str, ticker: str):
-    """Cache check + workflow.invoke. Runs on a worker thread — see
+    """Resolve + cache check + workflow.invoke. Runs on a worker thread — see
     asyncio.to_thread calls below — so it must not touch the event loop."""
-    cached = _cached_report(company)
+    # Resolve first: a name that is refused here has cost no model call, so it
+    # must not use up a run everyone shares (the per-visitor limit still counts it).
+    cik, company, ticker = resolve_company(company, ticker)
+    cached = _cached_report(cik)
     if cached is not None:
         logger.info(f"Cache hit for {company} — skipping workflow")
         return cached
@@ -198,7 +204,7 @@ def _run_pipeline(company: str, ticker: str):
     )
     report = result.get("final_report")
     if report:
-        _store_report(company, report)
+        _store_report(cik, report)
     return report
 
 
@@ -238,7 +244,7 @@ async def _run_job(job_id: str, company: str, ticker: str) -> None:
         else:
             _jobs[job_id]["status"] = "done"
             _jobs[job_id]["report"] = report
-    except (CompanyNotResolvedError, DailyBudgetExceeded) as e:
+    except (CompanyNotResolvedError, CompanyLookupUnavailableError, DailyBudgetExceeded) as e:
         _jobs[job_id]["status"] = "error"
         _jobs[job_id]["error"] = str(e)
     except Exception as e:
@@ -275,6 +281,9 @@ async def analyze(request: AnalyzeRequest):
     except CompanyNotResolvedError as e:
         logger.warning(f"Company resolution failed for {company}: {e}")
         raise HTTPException(status_code=422, detail=str(e))
+    except CompanyLookupUnavailableError as e:
+        logger.error(f"Company lookup unavailable: {e.__cause__}")
+        raise HTTPException(status_code=503, detail=str(e), headers={"Retry-After": "60"})
     except DailyBudgetExceeded as e:
         raise HTTPException(status_code=429, detail=str(e), headers={"Retry-After": "3600"})
     except Exception as e:
@@ -303,7 +312,7 @@ async def analyze(request: AnalyzeRequest):
             logger.warning(f"PDF generation failed for {company}: {e}")
 
     return AnalyzeResponse(
-        company=company,
+        company=report.get("company_name") or company,
         report=report,
         pdf_base64=pdf_b64,
         processing_time_seconds=round(time.time() - start, 2),

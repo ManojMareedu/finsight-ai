@@ -157,11 +157,48 @@ def test_daily_budget_caps_uncached_runs(api, monkeypatch):
     assert codes == [200, 200, 429]
 
 
-def test_cache_hits_do_not_spend_the_daily_budget(monkeypatch):
+def test_cache_hits_do_not_spend_the_daily_budget(monkeypatch, sec_list):
     monkeypatch.setattr(analyze_module, "_budget", {"day": "", "runs": 0})
     monkeypatch.setattr(analyze_module, "_cached_report", lambda c: {"cached": True})
     for _ in range(5):
         assert analyze_module._run_pipeline("Apple", "") == {"cached": True}
+    assert analyze_module._budget["runs"] == 0
+
+
+def test_refused_names_do_not_spend_the_daily_budget(api, monkeypatch):
+    """40 nonsense names used to close the demo to everyone until 00:00 UTC."""
+    relay, wf = api
+    monkeypatch.setattr(analyze_module, "_LOOPBACK", {"testclient"})
+    for i in range(8):
+        r = relay.post(
+            "/analyze",
+            json={"company_name": f"Qzxv {i}"},
+            headers={"x-finsight-visitor": f"v{i}"},
+        )
+        assert r.status_code == 422
+    r = relay.post("/analyze", json={"company_name": "Google", "company_ticker": "TSLA"})
+    assert r.status_code == 422
+    assert analyze_module._budget["runs"] == 0 and not wf.states
+
+
+def test_repeated_bad_names_still_hit_the_visitor_limit(api):
+    client, _ = api
+    codes = [
+        client.post("/analyze", json={"company_name": f"Qzxv {i}"}).status_code
+        for i in range(analyze_module._RATE_LIMIT + 1)
+    ]
+    assert codes == [422] * analyze_module._RATE_LIMIT + [429]
+
+
+def test_an_unreadable_sec_list_is_a_503_and_costs_nothing(api, monkeypatch):
+    client, _ = api
+
+    def _down():
+        raise RuntimeError("SEC_USER_AGENT is not set")
+
+    monkeypatch.setattr("src.utils.data_fetchers._get_edgar_tickers", _down)
+    r = client.post("/analyze", json={"company_name": "Apple"})
+    assert r.status_code == 503 and "Apple" not in r.json()["detail"]
     assert analyze_module._budget["runs"] == 0
 
 

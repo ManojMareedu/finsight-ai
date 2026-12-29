@@ -34,7 +34,7 @@ _REPORT = {
 
 
 @pytest.fixture(autouse=True)
-def _isolate_state(monkeypatch):
+def _isolate_state(monkeypatch, sec_list):
     monkeypatch.setattr(analyze_module, "_report_cache", {})
     monkeypatch.setattr(analyze_module, "_request_times", collections.defaultdict(list))
     monkeypatch.setattr(analyze_module, "_API_KEY", "")
@@ -55,7 +55,6 @@ def test_second_request_within_ttl_skips_workflow(monkeypatch, client):
         return {"final_report": dict(_REPORT)}
 
     monkeypatch.setattr(analyze_module.workflow, "invoke", _invoke)
-    monkeypatch.setattr(analyze_module, "get_company_cik", lambda name: "0000320193")
     monkeypatch.setattr(analyze_module, "get_latest_10k_date", lambda cik: "2024-01-01")
 
     r1 = client.post("/analyze", json={"company_name": "Apple"})
@@ -75,7 +74,6 @@ def test_newer_filing_date_invalidates_cache(monkeypatch, client):
         return {"final_report": dict(_REPORT)}
 
     monkeypatch.setattr(analyze_module.workflow, "invoke", _invoke)
-    monkeypatch.setattr(analyze_module, "get_company_cik", lambda name: "0000320193")
     # A newer 10-K than the one baked into _REPORT ("2024-01-01") — the
     # freshness check only runs once a cached entry exists, i.e. from the
     # second request onward.
@@ -101,11 +99,44 @@ def test_freshness_check_failure_falls_back_to_recompute(monkeypatch, client):
 
     monkeypatch.setattr(analyze_module.workflow, "invoke", _invoke)
 
-    def _boom(name):
+    def _boom(cik):
         raise RuntimeError("EDGAR unreachable")
 
-    monkeypatch.setattr(analyze_module, "get_company_cik", _boom)
+    monkeypatch.setattr(analyze_module, "get_latest_10k_date", _boom)
 
     client.post("/analyze", json={"company_name": "Apple"})
     client.post("/analyze", json={"company_name": "Apple"})
     assert calls["n"] == 2
+
+
+def test_spellings_of_one_company_share_one_cached_report(monkeypatch, client):
+    calls = {"n": 0}
+
+    def _invoke(state):
+        calls["n"] += 1
+        return {"final_report": dict(_REPORT)}
+
+    monkeypatch.setattr(analyze_module.workflow, "invoke", _invoke)
+    monkeypatch.setattr(analyze_module, "get_latest_10k_date", lambda cik: "2024-01-01")
+    for name in ("Apple", "apple inc", "AAPL"):
+        assert client.post("/analyze", json={"company_name": name}).status_code == 200
+    assert calls["n"] == 1
+
+
+def test_a_refused_pair_stores_nothing_and_the_real_name_still_works(monkeypatch, client):
+    """Google + TSLA used to leave Tesla's report under "google" for everyone."""
+    analysed = []
+
+    def _invoke(state):
+        analysed.append(state["company_name"])
+        return {"final_report": {**_REPORT, "company_name": state["company_name"]}}
+
+    monkeypatch.setattr(analyze_module.workflow, "invoke", _invoke)
+    bad = client.post("/analyze", json={"company_name": "Google", "company_ticker": "TSLA"})
+    assert bad.status_code == 422 and "Tesla" in bad.json()["detail"]
+    assert analyze_module._report_cache == {}
+
+    good = client.post("/analyze", json={"company_name": "Google"})
+    assert good.json()["report"]["company_name"] == "Alphabet Inc."
+    assert good.json()["company"] == "Alphabet Inc."
+    assert analysed == ["Alphabet Inc."]

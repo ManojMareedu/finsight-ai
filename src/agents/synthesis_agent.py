@@ -233,6 +233,9 @@ def synthesis_agent(state: DueDiligenceState) -> dict:
                 logger.warning(f"{company}: LLM omitted EDGAR metric '{key}'")
         report.financial_snapshot.key_metrics = dict(financial_metrics)
 
+    # Nor is the company: the report is about the issuer whose filing was read.
+    report.company_name = company
+
     # The disclaimer is not the LLM's to rewrite — restore the schema default.
     report.disclaimer = DueDiligenceReport.model_fields["disclaimer"].default
 

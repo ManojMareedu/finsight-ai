@@ -17,7 +17,7 @@ client = TestClient(app)
 
 
 @pytest.fixture(autouse=True)
-def _isolate_module_state(monkeypatch):
+def _isolate_module_state(monkeypatch, sec_list):
     # F-6: this module's tests share the rate limiter and response cache with
     # every other test file that imports src.api.routes.analyze — reset both
     # so results don't depend on test order.

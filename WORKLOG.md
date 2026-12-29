@@ -780,3 +780,11 @@ own error instead of "could not resolve Apple".
 **Known limit.** A private company whose name opens with a listed one ("Apple Records")
 still resolves to the listed one. The report shows SEC's registered name.
 
+### Report cache and daily budget
+
+Reports are cached under the resolved SEC company number, not the typed text, so Google +
+TSLA can store nothing under "google" (it is refused, 422), and "Apple", "apple inc" and
+"AAPL" share one entry. Names are resolved before the daily budget is spent: nonsense names
+cost no shared run, while the per-visitor limit of 10 a minute still counts them. A failed
+SEC lookup returns 503 and does not blame the name.
+
