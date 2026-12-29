@@ -243,6 +243,8 @@ Fixed ones are checked off in place.
   package is fixed in `requirements.lock`. It took the demo down that day. See WORKLOG.
 - [x] **P1-29 · The app downloaded its embedding model at every fresh start.** DONE 2026-12-30:
   the copy in the image was in root's folder, where `appuser` could not find it. See WORKLOG.
+- [x] **P2-24 · sentence-transformers 5.6.0** (closes critical alert #18). DONE 2026-12-30: no other
+  package changed and retrieval is the same. See WORKLOG.
 - [ ] **P2-14 · `trust_eval run` does not check for missing filings** (`retrieval` does).
 - [ ] **P2-15 · `make trust-eval` runs no judge** when `judge_check.json` selected none,
   then overwrites the latest result without judged scores.
