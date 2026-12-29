@@ -67,7 +67,7 @@ jobs:
       # The 24 pinned 10-Ks, keyed on the filing list: SEC is contacted only on a
       # cold cache (at most 5 requests/second), never on a warm one.
       - name: Cache pinned 10-K filings
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: data/eval_cache/filings
           key: pinned-10k-${{ hashFiles('src/evaluation/snapshot.json') }}
