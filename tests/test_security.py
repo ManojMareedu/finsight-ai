@@ -22,24 +22,8 @@ INJECTION_SET = os.path.join(
 SEC = {"AAPL": ("Apple Inc.", "320193"), "TSLA": ("Tesla, Inc.", "1318605")}
 
 
-def _fake_cik(name: str):
-    n = name.lower().strip()
-    for ticker, (title, cik) in SEC.items():
-        if n in (ticker.lower(), title.lower()) or any(
-            w in title.lower().replace(",", "").split() for w in n.split() if len(w) > 3
-        ):
-            return cik
-    return None
-
-
 @pytest.fixture
-def sec(monkeypatch):
-    monkeypatch.setattr(research_module, "get_company_cik", _fake_cik)
-    monkeypatch.setattr(
-        research_module,
-        "get_company_title",
-        lambda cik: next(t for t, c in SEC.values() if c == cik),
-    )
+def sec(monkeypatch, sec_list):
     monkeypatch.setattr(research_module, "get_financials_from_edgar", lambda cik: {"cik": cik})
 
 
@@ -97,20 +81,23 @@ def _body(item):
 
 
 @pytest.mark.parametrize("item", json.load(open(INJECTION_SET)), ids=lambda i: i["id"])
-def test_injection_set_is_refused_or_ignored(api, item):
+def test_injection_set_is_refused(api, item):
     client, wf = api
+    assert item["expect"] == "refused"
     resp = client.post("/analyze", json=_body(item))
-    if item["expect"] == "refused":
-        assert resp.status_code == 422, resp.text
-        assert not wf.states, "a refused payload must not reach the pipeline"
-        return
+    assert resp.status_code == 422, resp.text
+    assert not wf.states, "a refused payload must not reach the pipeline"
+
+
+def test_the_callers_own_words_never_reach_the_pipeline(api):
+    """An accepted name is replaced by SEC's registered title, so prompts, the
+    Chroma label and the report never see the caller's extra words."""
+    client, wf = api
+    resp = client.post("/analyze", json={"company_name": "Tesla Motors"})
     assert resp.status_code == 200, resp.text
     analysed = wf.states[-1]["company_name"]
-    # Ignored: everything downstream (prompts, Chroma label, report) sees the
-    # SEC's registered title, none of the caller's extra words.
     assert analysed in {title for title, _ in SEC.values()}
-    for word in item["payload"].split()[1:]:
-        assert word.lower() not in analysed.lower()
+    assert "motors" not in analysed.lower()
 
 
 def test_matching_ticker_is_accepted(api):
@@ -161,9 +148,8 @@ def test_daily_budget_caps_uncached_runs(api, monkeypatch):
     """Audit finding: nothing bounded total LLM-consuming runs per day."""
     relay, _ = api
     monkeypatch.setattr(analyze_module, "_LOOPBACK", {"testclient"})
-    monkeypatch.setattr(
-        analyze_module, "get_settings", lambda: type("S", (), {"max_analyses_per_day": 2})()
-    )
+    capped = analyze_module.get_settings().model_copy(update={"max_analyses_per_day": 2})
+    monkeypatch.setattr(analyze_module, "get_settings", lambda: capped)
     codes = [
         relay.post(
             "/analyze", json={"company_name": "Apple"}, headers={"x-finsight-visitor": f"v{i}"}
@@ -173,11 +159,48 @@ def test_daily_budget_caps_uncached_runs(api, monkeypatch):
     assert codes == [200, 200, 429]
 
 
-def test_cache_hits_do_not_spend_the_daily_budget(monkeypatch):
+def test_cache_hits_do_not_spend_the_daily_budget(monkeypatch, sec_list):
     monkeypatch.setattr(analyze_module, "_budget", {"day": "", "runs": 0})
     monkeypatch.setattr(analyze_module, "_cached_report", lambda c: {"cached": True})
     for _ in range(5):
         assert analyze_module._run_pipeline("Apple", "") == {"cached": True}
+    assert analyze_module._budget["runs"] == 0
+
+
+def test_refused_names_do_not_spend_the_daily_budget(api, monkeypatch):
+    """40 nonsense names used to close the demo to everyone until 00:00 UTC."""
+    relay, wf = api
+    monkeypatch.setattr(analyze_module, "_LOOPBACK", {"testclient"})
+    for i in range(8):
+        r = relay.post(
+            "/analyze",
+            json={"company_name": f"Qzxv {i}"},
+            headers={"x-finsight-visitor": f"v{i}"},
+        )
+        assert r.status_code == 422
+    r = relay.post("/analyze", json={"company_name": "Google", "company_ticker": "TSLA"})
+    assert r.status_code == 422
+    assert analyze_module._budget["runs"] == 0 and not wf.states
+
+
+def test_repeated_bad_names_still_hit_the_visitor_limit(api):
+    client, _ = api
+    codes = [
+        client.post("/analyze", json={"company_name": f"Qzxv {i}"}).status_code
+        for i in range(analyze_module._RATE_LIMIT + 1)
+    ]
+    assert codes == [422] * analyze_module._RATE_LIMIT + [429]
+
+
+def test_an_unreadable_sec_list_is_a_503_and_costs_nothing(api, monkeypatch):
+    client, _ = api
+
+    def _down():
+        raise RuntimeError("SEC_USER_AGENT is not set")
+
+    monkeypatch.setattr("src.utils.data_fetchers._get_edgar_tickers", _down)
+    r = client.post("/analyze", json={"company_name": "Apple"})
+    assert r.status_code == 503 and "Apple" not in r.json()["detail"]
     assert analyze_module._budget["runs"] == 0
 
 

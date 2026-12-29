@@ -37,6 +37,7 @@ from src.evaluation.ragas_eval import (
     MIN_COVERAGE,
     _build_judge_llm,
     _eval_answer,
+    answer_model,
     score_with_coverage,
 )
 from src.rag.retriever import retrieve_context
@@ -335,11 +336,7 @@ def run_benchmark(include_ragas: bool = True) -> dict:
                 if settings.ragas_judge_provider == "openrouter"
                 else settings.ragas_ollama_model
             ),
-            "answer_model": (
-                settings.primary_model
-                if settings.ragas_judge_provider == "openrouter"
-                else settings.ragas_ollama_model
-            ),
+            "answer_model": answer_model(settings),
             "temperature": 0,
             "embedding_model": EMBEDDING_MODEL,
             "snapshot_pinned_at": snapshot["pinned_at"],

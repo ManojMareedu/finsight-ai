@@ -10,6 +10,8 @@ import time
 
 import requests
 
+from src.utils.deadline import remaining
+
 logger = logging.getLogger(__name__)
 
 
@@ -42,6 +44,8 @@ def retry_with_backoff(func, *, attempts: int = 3, base_delay: float = 0.5, is_r
             if attempt == attempts - 1 or not check(e):
                 raise
             delay = backoff_delay(attempt, base_delay)
+            if delay >= remaining():  # the report is out of time; fail now
+                raise
             logger.warning(
                 f"Retrying after error ({e}); attempt {attempt + 1}/{attempts}, "
                 f"sleeping {delay:.2f}s"

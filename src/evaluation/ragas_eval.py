@@ -66,7 +66,7 @@ def _build_judge_llm(settings: Settings):
             timeout=180,
         )
 
-    # OpenRouter. Uses ragas_judge_model (NOT primary_model): the judge must
+    # OpenRouter. Uses ragas_judge_model (not eval_model): the judge must
     # reliably emit RAGAS's structured JSON, which weak/router models do not.
     return ChatOpenAI(
         model=settings.ragas_judge_model,
@@ -78,25 +78,36 @@ def _build_judge_llm(settings: Settings):
     )
 
 
+def answer_model(settings: Settings) -> str:
+    """The one model that writes every evaluation answer. Recorded with the scores
+    and used in cache keys, so a result cannot be credited to another model."""
+    if settings.ragas_judge_provider.lower() == "ollama":
+        return f"ollama:{settings.ragas_ollama_model}"
+    return settings.eval_model
+
+
 def _eval_answer(question: str, contexts: list, settings: Settings) -> str:
     """
     Generate the RAG answer for one eval item using the configured backend.
 
     Honors ragas_judge_provider so the whole eval can run on one backend: with
     "ollama" it stays fully local/offline (no OpenRouter quota), otherwise it uses
-    the normal OpenRouter chat() path.
+    the normal OpenRouter chat() path, pinned to eval_model with no fallback.
     """
     # All contexts, not a prefix: RAGAS judges every retrieved context, so
     # generating from a subset scores the answer against text it never saw.
     system = "Answer the question based only on the provided context. Be concise and factual."
     user = f"Context:\n{chr(10).join(contexts)}\n\nQuestion: {question}"
 
-    if settings.ragas_judge_provider == "ollama":
+    if settings.ragas_judge_provider.lower() == "ollama":
         # Reuse the judge LLM (local Ollama via /v1) so the whole eval stays offline.
         llm = _build_judge_llm(settings)
         return str(llm.invoke([("system", system), ("user", user)]).content)
 
-    return chat([{"role": "system", "content": system}, {"role": "user", "content": user}])
+    return chat(
+        [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        model=settings.eval_model,
+    )
 
 
 def collect_eval_data(golden: list) -> list:
@@ -212,11 +223,7 @@ def run_evaluation() -> dict:
                 if settings.ragas_judge_provider == "openrouter"
                 else settings.ragas_ollama_model
             ),
-            "answer_model": (
-                settings.primary_model
-                if settings.ragas_judge_provider == "openrouter"
-                else settings.ragas_ollama_model
-            ),
+            "answer_model": answer_model(settings),
             "temperature": 0,
             "embedding_model": EMBEDDING_MODEL,
             "snapshot_pinned_at": load_snapshot()["pinned_at"],

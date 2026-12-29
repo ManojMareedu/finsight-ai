@@ -1,24 +1,30 @@
+import contextvars
 import json
 import logging
+import threading
 import time
+from contextlib import contextmanager
 from functools import lru_cache
-from typing import Optional
+from typing import Any, Callable, Iterator, Optional
 
-from openai import APIConnectionError, APITimeoutError, OpenAI
+from openai import OpenAI
 
 from src.observability.llm_metering import record_llm_call
 from src.observability.tracer import current_trace, generation_attributes, start_trace
-from src.utils.config import get_settings
-from src.utils.retry import backoff_delay, retry_with_backoff
+from src.utils.config import FREE_ROUTER, get_settings
+from src.utils.deadline import call_with_limit, remaining
+from src.utils.model_catalog import usable
+from src.utils.retry import backoff_delay
 
 logger = logging.getLogger(__name__)
 
 
-def _llm_retryable(e: Exception) -> bool:
-    if isinstance(e, (APITimeoutError, APIConnectionError)):
-        return True
-    status = getattr(e, "status_code", None)
-    return status is not None and (status == 429 or status >= 500)
+class AllModelsFailedError(RuntimeError):
+    """No model gave a usable answer within the time allowed."""
+
+
+class BadAnswerError(ValueError):
+    """The provider replied, but with nothing usable: empty, cut off or malformed."""
 
 
 @lru_cache(maxsize=1)
@@ -27,11 +33,11 @@ def get_llm_client() -> OpenAI:
     return OpenAI(
         api_key=settings.openrouter_api_key,
         base_url=settings.openrouter_base_url,
-        # We own retries (retry_with_backoff); the SDK's default max_retries=2
-        # would multiply on top of that. The 60s timeout replaces the SDK
-        # default of 600s, which a synchronous request cannot afford to wait.
+        # We own retries (see chat); the SDK's own would multiply on top of them.
+        # This timeout only catches a dead connection: call_with_limit is what
+        # bounds a call.
         max_retries=0,
-        timeout=60.0,
+        timeout=settings.llm_attempt_timeout_s,
     )
 
 
@@ -42,7 +48,7 @@ def _normalize_messages(messages: list) -> list:
     Some free models on OpenRouter (Gemma, Phi, etc.) reject the
     'system' role entirely and return a 400 error. By folding system
     content into the user turn we stay compatible with every model
-    OpenRouter might pick when using openrouter/auto or openrouter/free.
+    in the fallback chain.
 
     F-3: this is also why the untrusted-data warning in risk_agent/
     synthesis_agent can't live in a dedicated system turn — there isn't one
@@ -80,59 +86,200 @@ def _normalize_messages(messages: list) -> list:
     return other_messages
 
 
-def chat(messages: list, model: Optional[str] = None, attempts: int = 3) -> str:
-    settings = get_settings()
-    client = get_llm_client()
-    model_name = model or settings.primary_model
+# --- Which model to ask ------------------------------------------------------
 
+_pinned: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
+    "pinned_model", default=None
+)
+
+
+@contextmanager
+def pin_model(model: str) -> Iterator[None]:
+    """Every chat() inside uses this one model and never falls back."""
+    token = _pinned.set(model)
+    try:
+        yield
+    finally:
+        _pinned.reset(token)
+
+
+# model -> (failures in a row, time of the last one). Per process, like the caches.
+_failures: dict[str, tuple[int, float]] = {}
+_failures_lock = threading.Lock()
+_now = time.monotonic
+
+
+def _cooling_down(model: str) -> bool:
+    count, last = _failures.get(model, (0, 0.0))
+    return count >= 2 and _now() - last < get_settings().llm_cooldown_s
+
+
+def _record(model: str, ok: bool) -> None:
+    with _failures_lock:
+        if ok:
+            _failures.pop(model, None)
+        else:
+            _failures[model] = (_failures.get(model, (0, 0.0))[0] + 1, _now())
+
+
+def _chain(step: str) -> list[str]:
+    s = get_settings()
+    approved = usable(s.risk_models if step == "risk" else s.synthesis_models)
+    # primary_model is the owner's explicit choice, so it is not filtered by the
+    # daily list; if it is gone it fails in under a second and the chain moves on.
+    models = list(dict.fromkeys([*filter(None, [s.primary_model]), *approved, FREE_ROUTER]))
+    # With every model resting, still try the one that has rested longest: a short
+    # outage must not close the app for the whole cooldown.
+    return [m for m in models if not _cooling_down(m)] or [
+        min(models, key=lambda m: _failures[m][1])
+    ]
+
+
+# --- Asking it ---------------------------------------------------------------
+
+
+def _ask(model: str, messages: list, limit: float, generation: Any) -> tuple[str, str]:
+    """(answer, model that wrote it) from one request, or an exception."""
+    settings = get_settings()
+    response = call_with_limit(
+        lambda: get_llm_client().chat.completions.create(
+            model=model,
+            messages=messages,
+            max_tokens=settings.llm_max_tokens,
+            temperature=settings.llm_temperature,
+            # Hidden reasoning made the same free models 4 to 10 times slower with
+            # no gain here (docs/model-selection.md). A model that insists on it
+            # answers 400 and the chain moves on.
+            extra_body={"reasoning": {"enabled": False}},
+        ),
+        limit,
+    )
+    # openrouter/free serves a different model per call: record the real one.
+    served = getattr(response, "model", None) or model
+    usage = getattr(response, "usage", None)
+    record_llm_call(served, usage)
+    generation.attributes.update(
+        generation_attributes(
+            served,
+            getattr(usage, "prompt_tokens", None),
+            getattr(usage, "completion_tokens", None),
+        )
+    )
+    # A provider error can arrive as a 200 with no choices in it.
+    if not getattr(response, "choices", None):
+        raise BadAnswerError("reply without an answer")
+    choice = response.choices[0]
+    text = choice.message.content or ""
+    if getattr(choice, "finish_reason", None) == "length":
+        raise BadAnswerError("answer cut off at the token limit")
+    if not text.strip():
+        raise BadAnswerError("empty answer")
+    return text, served
+
+
+def chat(
+    messages: list,
+    model: Optional[str] = None,
+    attempts: int = 3,
+    *,
+    step: str = "synthesis",
+    validate: Optional[Callable[[str], Any]] = None,
+    used: Optional[list] = None,
+) -> str:
+    """The first usable answer from the step's chain of free models.
+
+    An answer is usable if it is complete, not empty, and `validate` does not
+    raise on it. All models share one time limit, so a longer chain cannot make a
+    report slower. The model that answered is appended to `used`.
+
+    With `model` given, or inside pin_model(), only that model is asked, up to
+    `attempts` times: an evaluation score must belong to one known model.
+    """
+    settings = get_settings()
     normalized = _normalize_messages(messages)
+    fixed = model or _pinned.get()
+    candidates = [fixed] * attempts if fixed else _chain(step)
+    ends = time.monotonic() + (
+        attempts * settings.ragas_timeout if fixed else settings.llm_chain_timeout_s
+    )
 
     # Langfuse: one generation per chat() call, carrying the model that actually
-    # answered, its token usage and its latency (retries included). Nested under
-    # current_trace when a caller set one; a no-op without Langfuse keys.
+    # answered, its token usage and its latency (failed tries included). Nested
+    # under current_trace when a caller set one; a no-op without Langfuse keys.
     parent = current_trace.get()
     generation = parent.child("llm_chat") if parent else start_trace("llm_chat")
-    generation.attributes.update(generation_attributes(model_name, None, None))
+    generation.attributes.update(
+        generation_attributes(candidates[0] if candidates else "none", None, None)
+    )
 
-    def _call():
-        response = client.chat.completions.create(
-            model=model_name,
-            messages=normalized,
-            max_tokens=2048,
-            temperature=settings.llm_temperature,
-        )
-        # A router slug (openrouter/free) serves a different model per call: log
-        # the one that answered so an eval can attribute its numbers.
-        served = getattr(response, "model", None) or model_name
-        usage = getattr(response, "usage", None)
-        record_llm_call(served, usage)
-        generation.attributes.update(
-            generation_attributes(
-                served,
-                getattr(usage, "prompt_tokens", None),
-                getattr(usage, "completion_tokens", None),
+    tried: list[str] = []
+    for i, name in enumerate(candidates):
+        left = min(ends - time.monotonic(), remaining())
+        if left < settings.llm_min_attempt_s:
+            tried.append("out of time")
+            break
+        full_turn = settings.ragas_timeout if fixed else settings.llm_attempt_timeout_s
+        limit = min(left, full_turn)
+        started = time.monotonic()
+        try:
+            text, served = _ask(name, normalized, limit, generation)
+            if validate:
+                try:
+                    validate(text)
+                except Exception as e:
+                    raise BadAnswerError(f"invalid answer: {str(e)[:200]}") from e
+        except Exception as e:  # noqa: BLE001 - any failure means: try the next model
+            tried.append(f"{name}: {type(e).__name__} {str(e)[:120]}")
+            logger.warning(
+                f"LLM try failed (step={step}, model={name}, "
+                f"after {time.monotonic() - started:.1f}s): {type(e).__name__}: {str(e)[:300]}"
             )
-        )
-        return response.choices[0].message.content or ""
+            status = getattr(e, "status_code", None)
+            # The key or the account's own request limit, not the model: every other
+            # one fails too, and none of them is to blame.
+            if status == 401 or (status == 429 and "free-models-per-" in str(e)):
+                break
+            if not fixed:
+                # Cut off early by our clock is not the model's failure either.
+                if not (isinstance(e, TimeoutError) and limit < full_turn):
+                    _record(name, ok=False)
+            elif status in (400, 402, 403, 404):
+                break  # asking the same model again cannot help
+            elif i < len(candidates) - 1:
+                time.sleep(backoff_delay(i))
+            continue
+        if not fixed:
+            _record(name, ok=True)
+        if used is not None:
+            used.append(served)
+        generation.end()
+        return text
 
-    try:
-        output = retry_with_backoff(_call, attempts=attempts, is_retryable=_llm_retryable)
-    except Exception as e:
-        logger.error(f"LLM call failed (model={model_name}): {e}")
-        generation.end(error=str(e))
-        raise
-    generation.end()
-
-    return output
+    message = "No model gave a usable answer. " + ("; ".join(tried) or "all are cooling down")
+    logger.error(f"LLM call failed (step={step}): {message}")
+    generation.end(error=message)
+    raise AllModelsFailedError(message)
 
 
-def structured_chat(messages: list, schema, model: Optional[str] = None):
-    """
-    Chat with JSON schema enforcement and retry logic.
+def extract_json(raw: str, opening: str = "{", closing: str = "}") -> str:
+    """The outermost JSON object (or array) in a reply that may wrap it in
+    markdown fences or prose."""
+    start, end = raw.find(opening), raw.rfind(closing) + 1
+    if start == -1 or end <= start:
+        raise ValueError("no JSON found in the answer")
+    return raw[start:end]
 
-    Appends schema instructions to the last user message and retries
-    up to 3 times on parse failure.
-    """
+
+def structured_chat(
+    messages: list,
+    schema,
+    model: Optional[str] = None,
+    *,
+    step: str = "synthesis",
+    used: Optional[list] = None,
+):
+    """chat() whose answer must match a pydantic schema; an answer that does not
+    counts as a failure, so the next model gets its turn."""
     schema_json = json.dumps(schema.model_json_schema(), indent=2)
 
     # Copy messages and append schema instruction to the last message
@@ -142,50 +289,7 @@ def structured_chat(messages: list, schema, model: Optional[str] = None):
         f"No markdown. No explanation. JSON only.\n\n{schema_json}"
     )
 
-    def _backoff_before_next_attempt(attempt: int) -> None:
-        # Immediate retries were worse than not retrying against a 429 — back
-        # off with jitter like every other retry path in this module.
-        if attempt < 2:
-            time.sleep(backoff_delay(attempt))
+    def parse(raw: str):
+        return schema.model_validate_json(extract_json(raw))
 
-    for attempt in range(3):
-        try:
-            # attempts=1: this loop already retries the whole request 3x with
-            # backoff, so letting chat() retry underneath it too would stack
-            # to 9 raw calls worst case for one structured_chat request.
-            raw = chat(augmented, model, attempts=1)
-        except Exception as e:
-            logger.warning(f"structured_chat attempt {attempt + 1} failed at LLM call: {e}")
-            _backoff_before_next_attempt(attempt)
-            continue
-
-        if not raw:
-            _backoff_before_next_attempt(attempt)
-            continue
-
-        # Strip markdown fences if the model added them despite instructions
-        clean = raw.strip()
-        if "```" in clean:
-            clean = clean.replace("```json", "").replace("```", "").strip()
-
-        # Extract the outermost JSON object
-        start = clean.find("{")
-        end = clean.rfind("}") + 1
-        if start == -1 or end <= start:
-            logger.warning(f"structured_chat attempt {attempt + 1}: no JSON object found")
-            _backoff_before_next_attempt(attempt)
-            continue
-
-        clean = clean[start:end]
-
-        try:
-            return schema.model_validate_json(clean)
-        except Exception as e:
-            logger.warning(f"structured_chat attempt {attempt + 1} validation failed: {e}")
-            _backoff_before_next_attempt(attempt)
-            continue
-
-    raise ValueError(
-        f"LLM failed to return valid JSON matching {schema.__name__} after 3 attempts. "
-        f"Check that PRIMARY_MODEL is set correctly in .env"
-    )
+    return parse(chat(augmented, model, step=step, validate=parse, used=used))

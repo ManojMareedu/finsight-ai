@@ -1,6 +1,21 @@
 {
-  "label": "before-fix",
-  "timestamp": "2026-12-10T11:30:34.007974+00:00",
+  "label": "retrieval 2026-12-29; answers and judged scores 2026-12-10 (older run)",
+  "timestamp": "2026-12-29",
+  "judged_run": {
+    "label": "before-fix",
+    "timestamp": "2026-12-10T11:30:34.007974+00:00"
+  },
+  "measured": {
+    "retrieval": "2026-12-29: after the XBRL-header fix, index rebuilt from scratch; the lower of two builds (the other gave hit@8 0.50, one question more)",
+    "behaviour": "2026-12-10: older run 'before-fix', not measured again",
+    "ragas": "2026-12-10: older run 'before-fix', not measured again",
+    "judge_calibration": "2026-12-10: older run 'before-fix', not measured again",
+    "by_section": "2026-12-10: older run 'before-fix', not measured again",
+    "failure_causes": "2026-12-10: older run 'before-fix', not measured again",
+    "operations": "2026-12-10: older run 'before-fix', not measured again",
+    "worst": "2026-12-10: older run 'before-fix', not measured again",
+    "per_item": "2026-12-10: older run 'before-fix', not measured again"
+  },
   "items": 50,
   "companies": 24,
   "config": {
@@ -14,13 +29,13 @@
   },
   "retrieval": {
     "evidence_in_index": {
-      "value": 0.58,
+      "value": 0.72,
       "scored": 50,
       "total": 50,
       "coverage": 1.0,
       "ci95": [
-        0.44,
-        0.7
+        0.6,
+        0.84
       ]
     },
     "evidence_hit@1": {
@@ -34,33 +49,33 @@
       ]
     },
     "evidence_hit@3": {
-      "value": 0.34,
+      "value": 0.38,
       "scored": 50,
       "total": 50,
       "coverage": 1.0,
       "ci95": [
-        0.2,
-        0.46
+        0.24,
+        0.52
       ]
     },
     "evidence_hit@8": {
-      "value": 0.44,
+      "value": 0.48,
       "scored": 50,
       "total": 50,
       "coverage": 1.0,
       "ci95": [
-        0.32,
-        0.58
+        0.34,
+        0.62
       ]
     },
     "mrr": {
-      "value": 0.257,
+      "value": 0.2625,
       "scored": 50,
       "total": 50,
       "coverage": 1.0,
       "ci95": [
-        0.1633,
-        0.3525
+        0.1697,
+        0.3607
       ]
     },
     "company_filter_integrity": {

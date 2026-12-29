@@ -36,7 +36,7 @@ class _FakeWorkflow:
 
 
 @pytest.fixture
-def client(monkeypatch):
+def client(monkeypatch, sec_list):
     monkeypatch.setattr(analyze_module, "workflow", _FakeWorkflow())
     # F-6: reset shared module-level state so these tests don't depend on
     # what ran before them (rate-limit hits, or a cached report from another

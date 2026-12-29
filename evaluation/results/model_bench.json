@@ -1,0 +1,1333 @@
+{
+ "date": "2026-12-29",
+ "rows": [
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "risk",
+   "company": "Apple Inc.",
+   "seconds": 9.4,
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 4
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "risk",
+   "company": "Apple Inc.",
+   "seconds": 3.5,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "risk",
+   "company": "Apple Inc.",
+   "seconds": 0.1,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "risk",
+   "company": "Apple Inc.",
+   "seconds": 9.5,
+   "valid": true,
+   "quotes": 5,
+   "quotes_found": 4
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "risk",
+   "company": "Apple Inc.",
+   "seconds": 7.3,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "synthesis",
+   "company": "Apple Inc.",
+   "seconds": 9.3,
+   "summary": "Apple Inc. reported strong financial results with revenue of $478.83 billion, growing 15.1% year over year. Net income reached $132.18 billion, supported by a gross margin of 48.8%. The company maintains a solid market position despite facing regulatory, competitive, and operational risks.",
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 4
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "synthesis",
+   "company": "Apple Inc.",
+   "seconds": 0.1,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "synthesis",
+   "company": "Apple Inc.",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "risk",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 3.6,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 2
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "synthesis",
+   "company": "Apple Inc.",
+   "seconds": 19.0,
+   "summary": "Apple reported strong revenue growth of 15.1% year-over-year, reaching $478.83 billion, with net income of $132.18 billion and earnings per share of $9.01. The company maintains a high gross margin of 48.8% and holds $404.55 billion in total assets. While debt levels are elevated with a 72.3% debt ratio, the company's cash flow and profitability support its financial obligations. R&D investment of $45.77 billion underscores continued innovation focus.",
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 4
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "risk",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 5.2,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "synthesis",
+   "company": "Apple Inc.",
+   "seconds": 19.8,
+   "valid": false,
+   "error": "ValidationError: 9 validation errors for DueDiligenceReport\ncompany_name\n  Field required [type=missing, input_value={'$defs': {'FinancialSnap...port', 'type': 'object'}, input_"
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "risk",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 0.3,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "risk",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 6.0,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "risk",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "synthesis",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "synthesis",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 0.1,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "synthesis",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 18.2,
+   "summary": "JPMorgan Chase & Co. is a leading U.S. financial services firm with $4.4 trillion in assets and $362.4 billion in stockholders' equity as of December 31, 2025. The company generated $182.45 billion in revenue with 2.8% year-over-year growth and $57.05 billion in net income. While the firm maintains strong profitability and market leadership across investment banking, consumer banking, commercial banking, and asset management, it faces strategic, operational, and regulatory risks that could impact future performance.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "synthesis",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 16.0,
+   "summary": "JPMorgan Chase remains a massive financial institution with over $4.4 trillion in assets and strong earnings. The firm shows modest revenue growth and maintains high profitability. Regulatory capital requirements and internal controls are key concerns. Overall, the company appears stable but faces strategic and operational risks.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "risk",
+   "company": "PFIZER INC",
+   "seconds": 2.3,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "risk",
+   "company": "PFIZER INC",
+   "seconds": 5.6,
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "risk",
+   "company": "PFIZER INC",
+   "seconds": 0.4,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "synthesis",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 22.2,
+   "valid": false,
+   "error": "ValidationError: 1 validation error for DueDiligenceReport\n  Invalid JSON: expected `,` or `}` at line 56 column 25 [type=json_invalid, input_value='{\\n  \"$defs\": {\\n    \"Fi...e"
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "risk",
+   "company": "PFIZER INC",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "risk",
+   "company": "PFIZER INC",
+   "seconds": 8.6,
+   "valid": true,
+   "quotes": 5,
+   "quotes_found": 4
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "synthesis",
+   "company": "PFIZER INC",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "synthesis",
+   "company": "PFIZER INC",
+   "seconds": 10.0,
+   "summary": "Pfizer reported slightly lower revenue in 2025 compared to 2024, while maintaining strong profitability and a high asset base. The company carries a significant amount of debt, but its earnings comfortably cover interest payments. Regulatory changes aimed at reducing drug costs pose the biggest risk to future earnings.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "synthesis",
+   "company": "PFIZER INC",
+   "seconds": 0.1,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "synthesis",
+   "company": "PFIZER INC",
+   "seconds": 7.2,
+   "summary": "Pfizer reported $62.58 billion in revenue and $7.77 billion in net income for the fiscal year ending November 30, 2025, reflecting a slight year-over-year revenue decline of 1.6%. The company maintains a significant asset base of $208.16 billion but carries a debt ratio of 58.3%, indicating substantial leverage in its capital structure.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "risk",
+   "company": "COCA COLA CO",
+   "seconds": 4.8,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "synthesis",
+   "company": "PFIZER INC",
+   "seconds": 24.8,
+   "summary": "Pfizer is a global biopharmaceutical company that discovers, develops, manufactures, and distributes therapies worldwide. The company reported revenue of $62.58 billion with a slight decline of 1.6% year-over-year, while net income reached $7.77 billion and earnings per share were $1.37. Pfizer faces regulatory pressure from government drug cost policies and potential supply chain disruptions from tariffs. Overall, the company maintains a strong market position with significant scale and global reach.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "risk",
+   "company": "COCA COLA CO",
+   "seconds": 0.1,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "risk",
+   "company": "COCA COLA CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "risk",
+   "company": "COCA COLA CO",
+   "seconds": 7.3,
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 1
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "risk",
+   "company": "COCA COLA CO",
+   "seconds": 12.1,
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 4
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "synthesis",
+   "company": "COCA COLA CO",
+   "seconds": 11.8,
+   "summary": "Coca-Cola is a global beverage company with products sold in more than 200 countries and territories. The company generated $47.94 billion in revenue with 1.9% year-over-year growth and $13.11 billion in net income. It maintains strong profitability with a 61.6% gross margin. Key risks include an ongoing IRS tax dispute and challenges related to acquisitions and bottling partner relationships.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "synthesis",
+   "company": "COCA COLA CO",
+   "seconds": 10.8,
+   "summary": "Coca-Cola continues to generate strong, stable revenue and profitability as a mature global beverage company. The business model remains resilient with consistent cash flow and a solid balance sheet. Key risks stem from a pending tax dispute and challenges integrating acquisitions and bottling operations. The company's competitive position remains very strong, supporting a HOLD investment recommendation.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "synthesis",
+   "company": "COCA COLA CO",
+   "seconds": 0.5,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "risk",
+   "company": "FORD MOTOR CO",
+   "seconds": 4.5,
+   "valid": true,
+   "quotes": 5,
+   "quotes_found": 5
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "risk",
+   "company": "FORD MOTOR CO",
+   "seconds": 6.9,
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 4
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "risk",
+   "company": "FORD MOTOR CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "synthesis",
+   "company": "COCA COLA CO",
+   "seconds": 18.2,
+   "summary": "Coca-Cola continues to operate as a global leader in the beverage industry, selling products in over 200 countries. The company is currently managing a transition in its operating structure, including the sunsetting of its Global Ventures segment. While revenue shows modest growth, the company faces significant potential liabilities related to an ongoing tax dispute with the IRS.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "risk",
+   "company": "FORD MOTOR CO",
+   "seconds": 0.1,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "synthesis",
+   "company": "COCA COLA CO",
+   "seconds": 25.6,
+   "summary": "Coca-Cola reported $47.94B in revenue with 1.9% year-over-year growth and $13.11B net income in its latest 10-K filing. The company maintains a 61.6% gross margin and $3.05 EPS, reflecting stable profitability despite modest top-line expansion.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "risk",
+   "company": "FORD MOTOR CO",
+   "seconds": 14.6,
+   "valid": true,
+   "quotes": 6,
+   "quotes_found": 6
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "synthesis",
+   "company": "FORD MOTOR CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "synthesis",
+   "company": "FORD MOTOR CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "synthesis",
+   "company": "FORD MOTOR CO",
+   "seconds": 16.1,
+   "summary": "Ford Motor Company generated $187.27 billion in revenue with modest 1.2% year-over-year growth. The company reported a net loss per share of $2.06 despite $5.88 billion in net income, reflecting significant non-cash charges or one-time items. Ford carries a high debt load at 87.6% of assets and invests $9.40 billion in research and development. The business faces headwinds from interest rates, shifting consumer preferences, and macroeconomic pressures, while maintaining a diversified portfolio across gas, hybrid, electric, and commercial vehicles.",
+   "valid": true,
+   "quotes": 5,
+   "quotes_found": 5
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "synthesis",
+   "company": "FORD MOTOR CO",
+   "seconds": 17.3,
+   "summary": "Ford Motor Company reported revenue of $187.27 billion in its 2025 annual filing, with a modest 1.2% year-over-year increase. Net income was $5.88 billion, but earnings per share were negative at -$2.06 due to significant investments and restructuring costs. The company carries a high debt ratio of 87.6%, reflecting its capital-intensive business model and reliance on Ford Credit. Overall, Ford maintains a strong market position but faces ongoing risks from interest rate volatility, shifting consumer preferences, and regulatory uncertainty around government incentives.",
+   "valid": true,
+   "quotes": 5,
+   "quotes_found": 5
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "risk",
+   "company": "Apple Inc.",
+   "seconds": 3.3,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "synthesis",
+   "company": "FORD MOTOR CO",
+   "seconds": 17.2,
+   "summary": "Ford Motor Company reported $187.27B in revenue and $5.88B in net income for the fiscal year ended December 31, 2025. The company maintains a massive asset base of $289.16B but carries a high debt ratio of 87.6%, reflecting its capital-intensive automotive operations. While EPS stood at -$2.06, the results underscore the ongoing transition toward electric vehicles and the pressure of a high-interest-rate environment on financing margins.",
+   "valid": true,
+   "quotes": 5,
+   "quotes_found": 5
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "risk",
+   "company": "Apple Inc.",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "risk",
+   "company": "Apple Inc.",
+   "seconds": 6.9,
+   "valid": true,
+   "quotes": 5,
+   "quotes_found": 5
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "risk",
+   "company": "Apple Inc.",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "risk",
+   "company": "Apple Inc.",
+   "seconds": 10.7,
+   "valid": true,
+   "quotes": 5,
+   "quotes_found": 4
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "synthesis",
+   "company": "Apple Inc.",
+   "seconds": 0.3,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "synthesis",
+   "company": "Apple Inc.",
+   "seconds": 11.3,
+   "summary": "Apple Inc. reported strong financial results with revenue of $478.83 billion, growing 15.1% year over year. The company generated net income of $132.18 billion and maintained a gross margin of 48.8%. Earnings per share reached $9.01, supported by $45.77 billion in research and development spending. Total assets stood at $404.55 billion with a debt ratio of 72.3%.",
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 4
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "synthesis",
+   "company": "Apple Inc.",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "synthesis",
+   "company": "Apple Inc.",
+   "seconds": 14.6,
+   "valid": false,
+   "error": "ValidationError: 9 validation errors for DueDiligenceReport\ncompany_name\n  Field required [type=missing, input_value={'$defs': {'FinancialSnap...port', 'type': 'object'}, input_"
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "synthesis",
+   "company": "Apple Inc.",
+   "seconds": 19.7,
+   "summary": "Apple reported strong revenue growth of 15.1% to $478.83 billion and net income of $132.18 billion in its 2026 fiscal year. The company maintains a high gross margin of 48.8% and generated $9.01 earnings per share. While debt levels are elevated with a 72.3% debt ratio, the balance sheet remains robust with total assets of $404.55 billion. The company continues to invest heavily in research and development, spending $45.77 billion on R&D.",
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 4
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "risk",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 6.0,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "risk",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 3.3,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "risk",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "risk",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "risk",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 16.3,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "synthesis",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 9.4,
+   "summary": "JPMorgan Chase & Co. is a leading U.S. financial services firm with $4.4 trillion in assets and $362.4 billion in stockholders' equity as of December 31, 2025. The company generated $182.45 billion in revenue with 2.8% year-over-year growth and $57.05 billion in net income. It operates across investment banking, consumer banking, commercial banking, transaction processing, and asset management. Key risks include strategic execution, internal control effectiveness, and regulatory capital requirements.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "synthesis",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "synthesis",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 0.1,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "synthesis",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 14.8,
+   "summary": "JPMorgan Chase remains a massive financial institution with over $4.4 trillion in assets and strong earnings. The firm shows modest revenue growth and maintains high profitability. Regulatory capital requirements pose a key risk to its ability to return capital to shareholders. Internal control weaknesses are a material operational concern.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "risk",
+   "company": "PFIZER INC",
+   "seconds": 4.5,
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "synthesis",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 19.9,
+   "summary": "JPMorgan Chase & Co. reported $182.45 billion in revenue and $57.05 billion in net income for the period ending December 31, 2025, reflecting modest 2.8% year-over-year growth. The firm maintains a massive balance sheet of $4.42 trillion in total assets with a debt ratio of 91.8%, supporting its position as a universal banking leader. Earnings per share of $20.05 underscore strong profitability across its consumer, commercial, and investment banking franchises.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "risk",
+   "company": "PFIZER INC",
+   "seconds": 2.9,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 1
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "risk",
+   "company": "PFIZER INC",
+   "seconds": 0.4,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "risk",
+   "company": "PFIZER INC",
+   "seconds": 13.3,
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 4
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "risk",
+   "company": "PFIZER INC",
+   "seconds": 0.4,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "synthesis",
+   "company": "PFIZER INC",
+   "seconds": 0.3,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "synthesis",
+   "company": "PFIZER INC",
+   "seconds": 12.9,
+   "summary": "Pfizer is a global biopharmaceutical company that discovers, develops, manufactures, and sells medicines worldwide. Revenue declined slightly year over year, while the company remains profitable with positive net income. The company carries a moderate level of debt relative to its assets. Key risks include government drug pricing policies, potential tariff impacts, and uncertainty around forward-looking projections.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "synthesis",
+   "company": "PFIZER INC",
+   "seconds": 0.4,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "synthesis",
+   "company": "PFIZER INC",
+   "seconds": 14.8,
+   "summary": "Pfizer reported slightly lower revenue in 2025 compared to 2024, while maintaining strong profitability and a high debt level. The company faces regulatory pressure to lower drug prices and potential supply chain disruptions from tariffs. Its financial position remains solid despite these challenges.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "risk",
+   "company": "COCA COLA CO",
+   "seconds": 3.3,
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "synthesis",
+   "company": "PFIZER INC",
+   "seconds": 20.6,
+   "valid": false,
+   "error": "ValidationError: 9 validation errors for DueDiligenceReport\ncompany_name\n  Field required [type=missing, input_value={'$defs': {'FinancialSnap...port', 'type': 'object'}, input_"
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "risk",
+   "company": "COCA COLA CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "risk",
+   "company": "COCA COLA CO",
+   "seconds": 6.0,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 2
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "risk",
+   "company": "COCA COLA CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "risk",
+   "company": "COCA COLA CO",
+   "seconds": 13.6,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "synthesis",
+   "company": "COCA COLA CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "synthesis",
+   "company": "COCA COLA CO",
+   "seconds": 15.1,
+   "summary": "Coca-Cola is a global beverage company with products sold in more than 200 countries and territories. The company generated $47.94 billion in revenue with 1.9% year-over-year growth and $13.11 billion in net income. It maintains strong profitability with a 61.6% gross margin. Key risks include an ongoing IRS tax dispute and challenges related to integrating acquisitions and managing bottling partner relationships.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "synthesis",
+   "company": "COCA COLA CO",
+   "seconds": 14.5,
+   "summary": "Coca-Cola continues to generate strong, stable revenue and profitability as a global beverage leader. The company maintains solid margins and cash flow, though its growth remains modest. Integration and tax risks are present but manageable. The investment outlook is neutral with limited upside catalysts in the near term.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "risk",
+   "company": "FORD MOTOR CO",
+   "seconds": 8.5,
+   "valid": true,
+   "quotes": 5,
+   "quotes_found": 5
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "risk",
+   "company": "FORD MOTOR CO",
+   "seconds": 6.3,
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 4
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "risk",
+   "company": "FORD MOTOR CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "risk",
+   "company": "FORD MOTOR CO",
+   "seconds": 5.5,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "risk",
+   "company": "FORD MOTOR CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "synthesis",
+   "company": "COCA COLA CO",
+   "seconds": 22.4,
+   "summary": "The Coca-Cola Company is a global beverage leader operating in over 200 countries. The company shows steady growth and strong profit margins, though it faces a significant tax dispute with the IRS. Recent changes include a simplified corporate structure to improve efficiency.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "synthesis",
+   "company": "COCA COLA CO",
+   "seconds": 33.3,
+   "summary": "Coca-Cola reported $47.94 billion in revenue with 1.9% year-over-year growth and $13.11 billion in net income for the period ending 2026-02-20. The company maintains a gross margin of 61.6% and earnings per share of $3.05, reflecting stable profitability despite modest top-line expansion.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "synthesis",
+   "company": "FORD MOTOR CO",
+   "seconds": 0.6,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "synthesis",
+   "company": "FORD MOTOR CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "synthesis",
+   "company": "FORD MOTOR CO",
+   "seconds": 16.9,
+   "summary": "Ford Motor Company reported revenue of $187.27 billion with modest growth of 1.2% year over year. The company posted a net loss per share of $2.06 despite net income of $5.88 billion, reflecting significant non-cash or one-time charges. Ford carries a high debt load with a debt ratio of 87.6% and invests $9.40 billion in research and development. The business faces pressure from high interest rates, shifting consumer preferences, and macroeconomic uncertainty.",
+   "valid": true,
+   "quotes": 5,
+   "quotes_found": 5
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "risk",
+   "company": "Apple Inc.",
+   "seconds": 5.6,
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 4
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "synthesis",
+   "company": "FORD MOTOR CO",
+   "seconds": 16.6,
+   "summary": "Ford Motor Company reported $187.27B in revenue and $5.88B in net income for the fiscal year ended December 31, 2025, reflecting modest top-line growth of 1.2% year-over-year. The company maintains a significant debt load with a debt ratio of 87.6%, while posting a negative EPS of $-2.06, indicating ongoing earnings pressure despite stable revenue generation.",
+   "valid": true,
+   "quotes": 5,
+   "quotes_found": 5
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "synthesis",
+   "company": "FORD MOTOR CO",
+   "seconds": 20.8,
+   "summary": "Ford Motor Company reported $187.27 billion in revenue for 2025, a modest 1.2% increase year over year. Net income was $5.88 billion, but earnings per share were negative at $-2.06 due to significant losses. The company carries a high debt ratio of 87.6% and invested $9.40 billion in research and development. Its business is heavily reliant on profitable large vehicles in the U.S. market, which face shifting consumer preferences and macroeconomic pressures.",
+   "valid": true,
+   "quotes": 5,
+   "quotes_found": 5
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "risk",
+   "company": "Apple Inc.",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "risk",
+   "company": "Apple Inc.",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "risk",
+   "company": "Apple Inc.",
+   "seconds": 10.7,
+   "valid": true,
+   "quotes": 5,
+   "quotes_found": 5
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "risk",
+   "company": "Apple Inc.",
+   "seconds": 12.4,
+   "valid": true,
+   "quotes": 5,
+   "quotes_found": 5
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "synthesis",
+   "company": "Apple Inc.",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "synthesis",
+   "company": "Apple Inc.",
+   "seconds": 13.9,
+   "summary": "Apple Inc. reported strong financial results with revenue of $478.83 billion, up 15.1% year over year. Net income reached $132.18 billion, reflecting solid profitability. The company maintains a gross margin of 48.8% while investing $45.77 billion in research and development. Overall, Apple demonstrates robust financial health and continued growth.",
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 4
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "synthesis",
+   "company": "Apple Inc.",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "synthesis",
+   "company": "Apple Inc.",
+   "seconds": 13.0,
+   "summary": "Apple shows strong revenue growth and profitability as of the 2026-11-03 filing. The company maintains high gross margins and substantial cash reserves. Regulatory and legal risks remain elevated, but overall financial health appears solid.",
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 4
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "synthesis",
+   "company": "Apple Inc.",
+   "seconds": 15.3,
+   "valid": false,
+   "error": "ValidationError: 9 validation errors for DueDiligenceReport\ncompany_name\n  Field required [type=missing, input_value={'$defs': {'FinancialSnap...port', 'type': 'object'}, input_"
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "risk",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 5.9,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "risk",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 5.9,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "risk",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 0.1,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "risk",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 7.0,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "risk",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "synthesis",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 10.7,
+   "summary": "JPMorgan Chase & Co. is a leading U.S. financial services firm with $4.4 trillion in assets and $362.4 billion in stockholders' equity as of December 31, 2025. The company generated $182.45 billion in revenue with 2.8% year-over-year growth and $57.05 billion in net income. While the firm maintains strong profitability and market leadership, it faces strategic, operational, and regulatory risks that could impact future performance.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "synthesis",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "synthesis",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 0.5,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "synthesis",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 13.7,
+   "summary": "JPMorgan Chase remains a massive financial institution with over $4.4 trillion in assets and strong earnings. Its revenue grew modestly year-over-year, and profitability remains robust. However, high debt levels and regulatory risks require close monitoring. The firm\u2019s strategic decisions and internal controls are key areas of focus.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "risk",
+   "company": "PFIZER INC",
+   "seconds": 4.6,
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 4
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "risk",
+   "company": "PFIZER INC",
+   "seconds": 3.8,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 2
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "risk",
+   "company": "PFIZER INC",
+   "seconds": 0.1,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "risk",
+   "company": "PFIZER INC",
+   "seconds": 3.7,
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "synthesis",
+   "company": "JPMORGAN CHASE & CO",
+   "seconds": 21.6,
+   "summary": "JPMorgan Chase & Co. reported $182.45 billion in revenue and $57.05 billion in net income for the period ending December 31, 2025, reflecting modest 2.8% year-over-year growth. The firm maintains a massive balance sheet of $4.42 trillion in total assets with a debt ratio of 91.8%, characteristic of a highly leveraged financial institution. Earnings per share of $20.05 underscore the company's profitability despite the moderate revenue expansion.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "risk",
+   "company": "PFIZER INC",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "synthesis",
+   "company": "PFIZER INC",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "synthesis",
+   "company": "PFIZER INC",
+   "seconds": 12.0,
+   "summary": "Pfizer is a global biopharmaceutical company that discovers, develops, manufactures, and sells medicines worldwide. Revenue was $62.58 billion, down 1.6% from the prior year, while net income reached $7.77 billion with earnings per share of $1.37. The company carries a debt ratio of 58.3% and faces regulatory pressure from government drug cost policies. Overall, Pfizer remains profitable but must navigate pricing risks and supply chain uncertainties.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "synthesis",
+   "company": "PFIZER INC",
+   "seconds": 0.1,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "synthesis",
+   "company": "PFIZER INC",
+   "seconds": 12.2,
+   "summary": "Pfizer reported slightly lower revenue in 2025 compared to 2024, while maintaining strong profitability and a high debt level. The company faces regulatory pressure to lower drug prices and potential supply chain disruptions from tariffs. Its financial position remains solid despite these challenges.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "synthesis",
+   "company": "PFIZER INC",
+   "seconds": 13.5,
+   "summary": "Pfizer reported $62.58B in revenue and $7.77B in net income for the fiscal year ending November 30, 2025, reflecting a 1.6% year-over-year revenue decline. The company maintains a debt ratio of 58.3% and reported $1.37 EPS, signaling stable profitability despite top-line pressure.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "risk",
+   "company": "COCA COLA CO",
+   "seconds": 4.3,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "risk",
+   "company": "COCA COLA CO",
+   "seconds": 4.7,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "risk",
+   "company": "COCA COLA CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "risk",
+   "company": "COCA COLA CO",
+   "seconds": 6.0,
+   "valid": true,
+   "quotes": 5,
+   "quotes_found": 2
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "risk",
+   "company": "COCA COLA CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "synthesis",
+   "company": "COCA COLA CO",
+   "seconds": 0.4,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "synthesis",
+   "company": "COCA COLA CO",
+   "seconds": 13.7,
+   "summary": "Coca-Cola is a global beverage company with products sold in more than 200 countries and territories. The company generated $47.94 billion in revenue with 1.9% year-over-year growth and $13.11 billion in net income. It maintains a strong gross margin of 61.6% and earnings per share of $3.05. The company faces an ongoing tax dispute with the IRS and risks related to acquisitions and bottling partner relationships.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "synthesis",
+   "company": "COCA COLA CO",
+   "seconds": 0.1,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "risk",
+   "company": "FORD MOTOR CO",
+   "seconds": 4.7,
+   "valid": true,
+   "quotes": 5,
+   "quotes_found": 5
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "synthesis",
+   "company": "COCA COLA CO",
+   "seconds": 23.5,
+   "summary": "Coca-Cola reported modest revenue growth of 1.9% in its 2026 10-K filing, reaching $47.94 billion. The company maintained strong profitability with a 61.6% gross margin and $13.11 billion in net income. While integration and tax risks remain, the business shows resilience and consistent cash generation.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "risk",
+   "company": "FORD MOTOR CO",
+   "seconds": 2.5,
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "risk",
+   "company": "FORD MOTOR CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "risk",
+   "company": "FORD MOTOR CO",
+   "seconds": 7.8,
+   "valid": true,
+   "quotes": 4,
+   "quotes_found": 4
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "risk",
+   "company": "FORD MOTOR CO",
+   "seconds": 0.1,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "step": "synthesis",
+   "company": "FORD MOTOR CO",
+   "seconds": 0.3,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-26b-a4b-it:free is temporarily rate-limited "
+  },
+  {
+   "model": "google/gemma-4-31b-it:free",
+   "step": "synthesis",
+   "company": "FORD MOTOR CO",
+   "seconds": 0.2,
+   "valid": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Provider returned error', 'code': 429, 'metadata': {'raw': 'google/gemma-4-31b-it:free is temporarily rate-limited upst"
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "step": "synthesis",
+   "company": "FORD MOTOR CO",
+   "seconds": 15.8,
+   "summary": "Ford Motor Company generated $187.27 billion in revenue with modest 1.2% year-over-year growth. The company reported a net loss per share of $2.06 despite $5.88 billion in net income, reflecting significant non-cash charges or one-time items. Ford carries a high debt ratio of 87.6%, indicating substantial leverage across its automotive and credit operations. The company faces key risks from interest rate sensitivity, shifting consumer preferences away from profitable internal combustion vehicles, and dependence on government incentives.",
+   "valid": true,
+   "quotes": 5,
+   "quotes_found": 5
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "synthesis",
+   "company": "COCA COLA CO",
+   "seconds": 48.1,
+   "summary": "Coca-Cola reported $47.94 billion in revenue with 1.9% year-over-year growth and $13.11 billion in net income for the period ending 2026-02-20. The company maintains a gross margin of 61.6% and earnings per share of $3.05, reflecting stable profitability despite modest top-line expansion.",
+   "valid": true,
+   "quotes": 3,
+   "quotes_found": 3
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "step": "synthesis",
+   "company": "FORD MOTOR CO",
+   "seconds": 21.3,
+   "summary": "Ford Motor Company reported $187.27 billion in revenue for 2025, a modest 1.2% increase year over year. Net income was $5.88 billion, but earnings per share were negative at $-2.06 due to restructuring and investment costs. The company carries a high debt ratio of 87.6%, reflecting significant leverage in its operations and Ford Credit. Overall, the firm remains financially large but faces pressure on margins and profitability.",
+   "valid": true,
+   "quotes": 5,
+   "quotes_found": 5
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "step": "synthesis",
+   "company": "FORD MOTOR CO",
+   "seconds": 45.1,
+   "valid": false,
+   "error": "ValidationError: 9 validation errors for DueDiligenceReport\ncompany_name\n  Field required [type=missing, input_value={'$defs': {'FinancialSnap...port', 'type': 'object'}, input_"
+  }
+ ]
+}

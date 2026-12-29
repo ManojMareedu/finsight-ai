@@ -203,10 +203,15 @@ def synthesis_agent(state: DueDiligenceState) -> dict:
 
     logger.info(f"Generating final report for {company} (data as of {data_as_of})")
 
+    used: list[str] = []
     report: DueDiligenceReport = structured_chat(
         messages=[{"role": "user", "content": prompt}],
         schema=DueDiligenceReport,
+        used=used,
     )
+    report.risk_model = state.get("risk_model", "")
+    report.synthesis_model = used[-1] if used else ""
+    report.generated_on = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
 
     # Safety net: if the LLM ignored the date instruction, set it explicitly
     if report.report_date != data_as_of and data_as_of != "date unknown":
@@ -233,11 +238,18 @@ def synthesis_agent(state: DueDiligenceState) -> dict:
                 logger.warning(f"{company}: LLM omitted EDGAR metric '{key}'")
         report.financial_snapshot.key_metrics = dict(financial_metrics)
 
+    # Nor is the company: the report is about the issuer whose filing was read.
+    report.company_name = company
+
     # The disclaimer is not the LLM's to rewrite — restore the schema default.
     report.disclaimer = DueDiligenceReport.model_fields["disclaimer"].default
 
     # Degradation is part of the report, not just an input to confidence.
-    report.degraded = state.get("degraded", False)
+    # A report missing a whole source (a failed SEC download) counts too, or it
+    # would be saved as this company's full report until its next 10-K.
+    report.degraded = bool(
+        state.get("degraded") or not financial_metrics or not state.get("retrieved_context")
+    )
 
     # Confidence score comes from measurable signals, not the LLM's guess
     # (dropped entirely rather than blended — see _compute_confidence).

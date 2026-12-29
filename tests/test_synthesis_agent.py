@@ -115,7 +115,7 @@ def test_no_evidence_abstains_instead_of_reporting(monkeypatch):
 def test_risk_citations_reach_the_synthesis_prompt(monkeypatch):
     prompts = []
 
-    def _capture(messages, schema):
+    def _capture(messages, schema, **kwargs):
         prompts.append(messages[0]["content"])
         return _report(key_metrics={})
 
@@ -138,3 +138,9 @@ def test_risk_citations_reach_the_synthesis_prompt(monkeypatch):
     )
 
     assert "substantially all of our manufacturing" in prompts[0]
+
+
+def test_company_name_is_the_resolved_issuer_not_the_models_choice(monkeypatch):
+    _patch(monkeypatch, _report(key_metrics={}))  # the model wrote "Apple"
+    out = synthesis_agent(_state(company_name="Alphabet Inc."))
+    assert out["final_report"]["company_name"] == "Alphabet Inc."

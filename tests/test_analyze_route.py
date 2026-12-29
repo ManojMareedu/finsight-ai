@@ -7,6 +7,7 @@ import collections
 import time
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import src.api.routes.analyze as analyze_route
@@ -17,7 +18,7 @@ client = TestClient(app)
 
 
 @pytest.fixture(autouse=True)
-def _isolate_module_state(monkeypatch):
+def _isolate_module_state(monkeypatch, sec_list):
     # F-6: this module's tests share the rate limiter and response cache with
     # every other test file that imports src.api.routes.analyze — reset both
     # so results don't depend on test order.
@@ -81,7 +82,18 @@ def test_analyze_dispatches_blocking_call_to_a_thread(monkeypatch):
     assert calls == [analyze_route._run_pipeline]
 
 
-def test_job_submit_returns_id_and_poll_returns_finished_report(monkeypatch):
+@pytest.fixture
+def running_client():
+    """One event loop for the whole test, as on a real server. A plain TestClient
+    ends its loop with each request and cancels the job it just started."""
+    server = FastAPI()
+    server.include_router(analyze_route.router)
+    with TestClient(server) as running:
+        yield running
+
+
+def test_job_submit_returns_id_and_poll_returns_finished_report(monkeypatch, running_client):
+    client = running_client
     monkeypatch.setattr(
         analyze_route.workflow, "invoke", lambda state: {"final_report": dict(_FAKE_REPORT)}
     )

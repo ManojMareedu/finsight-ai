@@ -96,6 +96,7 @@ class Exporter:
         self.enabled = bool(s.langfuse_public_key and s.langfuse_secret_key)
         self.buffer: list[dict] = []
         self.lock = threading.Lock()
+        self.exporting = threading.Lock()
         self._headers: Optional[dict] = None
 
     def headers(self) -> dict:
@@ -137,11 +138,18 @@ class Exporter:
             self.buffer.append(otlp)
             full = len(self.buffer) >= BATCH_SIZE
         # A finished root means a finished trace: ship it now, so a quiet server
-        # does not sit on spans until the batch fills.
+        # does not sit on spans until the batch fills. In the background: a slow
+        # Langfuse must not add its timeouts to the report someone is waiting for.
         if full or span.parent_id is None:
-            self.flush()
+            threading.Thread(target=self.flush, daemon=True).start()
 
     def flush(self) -> None:
+        # One export at a time, so a caller that flushes before reading back (or at
+        # exit) also waits for a background export already under way.
+        with self.exporting:
+            self._export()
+
+    def _export(self) -> None:
         with self.lock:
             batch, self.buffer = self.buffer, []
         if not batch:

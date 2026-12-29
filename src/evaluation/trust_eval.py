@@ -76,7 +76,9 @@ DEFAULT_GENERATOR = "meta/muse-ember-1.1:free"
 MIN_CALL_INTERVAL_S = 3.5
 
 RAGAS_METRICS = ("faithfulness", "answer_relevancy", "context_precision", "context_recall")
-RETRIEVAL_GATED = ("evidence_hit@8", "mrr")
+# evidence_in_index is the sharp one: undoing the XBRL-header fix moves hit@8 by
+# 0.04, inside the tolerance, but evidence_in_index by 0.14.
+RETRIEVAL_GATED = ("evidence_in_index", "evidence_hit@8", "mrr")
 GATED = RETRIEVAL_GATED + RAGAS_METRICS
 
 SECTION_TITLES = {
@@ -255,11 +257,11 @@ def _cached(kind: str, key_parts: list, produce: Callable[[], str]) -> tuple[str
 
 def answer(question: str, contexts: list[str], settings: Settings) -> tuple[str, bool]:
     """The eval answer prompt through the production LLM client, cached."""
-    from src.evaluation.ragas_eval import _eval_answer
+    from src.evaluation.ragas_eval import _eval_answer, answer_model
 
     return _cached(
         "answers",
-        [settings.primary_model, settings.llm_temperature, question, contexts],
+        [answer_model(settings), settings.llm_temperature, question, contexts],
         lambda: _eval_answer(question, contexts, settings),
     )
 
@@ -939,9 +941,10 @@ def _composite(rec: dict) -> float:
 
 
 def run_trust_eval(judge_spec: Optional[str], settings: Settings, label: str) -> dict:
+    from src.evaluation.ragas_eval import answer_model
     from src.observability.tracer import current_trace, start_trace
 
-    assert_free(settings.primary_model)
+    assert_free(settings.eval_model)
     items = load_qual()
     started = datetime.datetime.now(datetime.timezone.utc)
     session_id = f"trust-eval-{label}-{started.strftime('%Y%m%dT%H%M%S')}"
@@ -1040,7 +1043,7 @@ def run_trust_eval(judge_spec: Optional[str], settings: Settings, label: str) ->
         "items": len(items),
         "companies": len({it["company"] for it in items}),
         "config": {
-            "answer_model": settings.primary_model,
+            "answer_model": answer_model(settings),
             "temperature": settings.llm_temperature,
             "judge": judge_spec,
             "embedding_model": EMBEDDING_MODEL,
@@ -1122,17 +1125,23 @@ def _fmt(v: Any) -> str:
     return "—" if v is None else f"{v:.4f}" if isinstance(v, float) else str(v)
 
 
-def _metric_row(name: str, m: Optional[dict]) -> str:
+def _metric_row(name: str, m: Optional[dict], dated: str = "") -> str:
     if not isinstance(m, dict) or m.get("value") is None:
         cov = f"{m.get('scored')}/{m.get('total')}" if isinstance(m, dict) else "—"
-        return f"| {name} | not scored | — | {cov} |"
+        return f"| {name}{dated} | not scored | — | {cov} |"
     ci = m.get("ci95")
     ci_s = f"[{ci[0]:.2f}, {ci[1]:.2f}]" if ci else "—"
-    return f"| {name} | {m['value']:.4f} | {ci_s} | {m['scored']}/{m['total']} |"
+    return f"| {name}{dated} | {m['value']:.4f} | {ci_s} | {m['scored']}/{m['total']} |"
 
 
 def render_markdown(r: dict) -> str:
     c = r["config"]
+    measured = r.get("measured", {})
+
+    def dated(part: str) -> str:
+        """ " (2026-12-10, older run)" for a part a newer retrieval run left as it was."""
+        return f" ({measured[part][:10]}, older run)" if part in measured else ""
+
     lines = [
         f"# RAG trust evaluation — {r['label']}",
         "",
@@ -1141,20 +1150,23 @@ def render_markdown(r: dict) -> str:
         f"judge `{c['judge']}` · embeddings `{c['embedding_model']}` · retriever "
         f"{c['retriever']}",
         "",
+        *(f"- Measured, {k}: {v}" for k, v in measured.items()),
+        "",
         "| Metric | Mean | 95% CI | Scored |",
         "|---|---|---|---|",
     ]
     for name in RAGAS_METRICS:
-        lines.append(_metric_row(name, r["ragas"].get(name)))
+        lines.append(_metric_row(name, r["ragas"].get(name), dated("ragas")))
     for name, m in r["retrieval"].items():
         lines.append(_metric_row(name, m))
     for name, m in r["behaviour"].items():
-        lines.append(_metric_row(name, m))
+        lines.append(_metric_row(name, m, dated("behaviour")))
     cal = r.get("judge_calibration")
     if cal:
         lines += [
             "",
-            f"Judge calibration (judge-check, bar {JUDGE_MIN_PAIRWISE}): "
+            f"Judge calibration{dated('judge_calibration')} "
+            f"(judge-check, bar {JUDGE_MIN_PAIRWISE}): "
             f"{'PASSED' if cal['passed'] else 'DID NOT PASS'} - grounded beat fabricated "
             f"{_fmt(cal['faithfulness_grounded_vs_fabricated']['value'])}, beat other-company "
             f"{_fmt(cal['faithfulness_grounded_vs_other']['value'])}, relevancy separation "
@@ -1162,7 +1174,7 @@ def render_markdown(r: dict) -> str:
             f"{_fmt(cal['false_alarm_rate'])}. Judged metrics are indicative, not exact.",
         ]
     ops = r.get("operations", {})
-    lines += ["", "## Cost, latency and tokens (from Langfuse)", ""]
+    lines += ["", f"## Cost, latency and tokens (from Langfuse){dated('operations')}", ""]
     if "error" in ops:
         lines.append(f"Langfuse unavailable: {ops['error']}")
     else:
@@ -1194,7 +1206,7 @@ def render_markdown(r: dict) -> str:
         ]
     lines += [
         "",
-        "## By 10-K section",
+        f"## By 10-K section{dated('by_section')}",
         "",
         "| Section | N | In index | Hit@8 | " + " | ".join(RAGAS_METRICS) + " |",
         "|---|---|---|---|" + "---|" * len(RAGAS_METRICS),
@@ -1205,12 +1217,12 @@ def render_markdown(r: dict) -> str:
             + " | ".join(_fmt(s.get(m)) for m in RAGAS_METRICS)
             + " |"
         )
-    lines += ["", "## Why weak items failed (composite < 0.5)", ""]
+    lines += ["", f"## Why weak items failed (composite < 0.5){dated('failure_causes')}", ""]
     for cause, n in sorted(r["failure_causes"].items(), key=lambda x: -x[1]):
         lines.append(f"- {cause}: {n}")
     lines += [
         "",
-        "## Ten worst questions",
+        f"## Ten worst questions{dated('worst')}",
         "",
         "| Item | Section | Composite | Faith | Relev | Ctx prec | Ctx rec | Rank | Indexed "
         "| Cause |",
@@ -1271,6 +1283,35 @@ def compare_markdown(before: dict, after: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def with_retrieval(report: dict, measured: dict, date: str, why: str) -> dict:
+    """`report` with its retrieval scores replaced by a newer retrieval-only run.
+
+    Retrieval can be re-measured for free; the judged scores need ~650 requests. The
+    two then come from different days, so the result says which is which."""
+    judged = report.get("judged_run") or {
+        "label": report["label"],
+        "timestamp": report["timestamp"],
+    }
+    day = judged["timestamp"][:10]
+    older = f"{day}: older run '{judged['label']}', not measured again"
+    return {
+        "label": f"retrieval {date}; answers and judged scores {day} (older run)",
+        "timestamp": date,
+        "judged_run": judged,
+        "measured": {"retrieval": f"{date}: {why}"} | {part: older for part in OLDER_PARTS},
+        **{k: v for k, v in report.items() if k not in _DATING},
+        "retrieval": measured["retrieval"],
+    }
+
+
+# What a retrieval-only run does not measure again, and the keys that say so.
+OLDER_PARTS = (
+    *("behaviour", "ragas", "judge_calibration", "by_section", "failure_causes"),
+    *("operations", "worst", "per_item"),
+)
+_DATING = ("label", "timestamp", "judged_run", "measured")
+
+
 def main() -> int:
     logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser(description="RAG trust evaluation over 10-K filings")
@@ -1289,6 +1330,9 @@ def main() -> int:
     g.add_argument("--current", default=LATEST_PATH)
     g.add_argument("--retrieval-only", action="store_true")
     g.add_argument("--accept", action="store_true", help="promote the latest run to baseline")
+    ar = sub.add_parser("accept-retrieval", help="put a retrieval run in latest and baseline")
+    ar.add_argument("--from", dest="source", default=RETRIEVAL_PATH)
+    ar.add_argument("--why", required=True)
     c = sub.add_parser("compare")
     c.add_argument("before")
     c.add_argument("after")
@@ -1312,6 +1356,20 @@ def main() -> int:
             print(f"REGRESSION {failure}")
         print("gate: " + ("FAILED" if failures else "OK"), json.dumps(tracked_metrics(current)))
         return 1 if failures else 0
+    if args.command == "accept-retrieval":
+        run = json.load(open(args.source))
+        today = datetime.date.today().isoformat()
+        # Each file keeps its own judged scores: copying latest over the baseline
+        # would also accept a judged run nobody has accepted.
+        write_report(
+            with_retrieval(json.load(open(LATEST_PATH)), run, today, args.why), LATEST_PATH
+        )
+        baseline = with_retrieval(json.load(open(BASELINE_PATH)), run, today, args.why)
+        with open(BASELINE_PATH, "w") as f:
+            json.dump(baseline, f, indent=2, default=str)
+            f.write("\n")
+        print(f"baseline <- {json.dumps(tracked_metrics(baseline))}")
+        return 0
     if args.command == "compare":
         print(compare_markdown(json.load(open(args.before)), json.load(open(args.after))))
         return 0

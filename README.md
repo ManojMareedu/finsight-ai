@@ -51,8 +51,8 @@ graph TD
     C --> D[Research Agent]
     D --> E[Filing RAG Agent]
     E --> F[Risk Assessment Agent]
-    F -->|risk score > 0.7 and iterations < 3| D
-    F -->|risk score <= 0.7| G[Synthesis Agent]
+    F -->|risk score >= 0.7, iterations < 3, new web results, time left| D
+    F -->|otherwise| G[Synthesis Agent]
     G --> H[DueDiligenceReport]
     G -->|no filing text and no EDGAR figures| Z[INSUFFICIENT_DATA, confidence 0]
     H --> I[JSON Response + PDF Download]
@@ -63,7 +63,7 @@ graph TD
     G --> |Pydantic Schema Enforcement| G
 ```
 
-The core architectural pattern is the conditional edge after risk assessment. If the risk score exceeds 0.7 and the pipeline has not looped more than three times, the graph routes back to the research agent for a deeper pass. Otherwise it proceeds to synthesis. The re-research pass is not a repeat of the first: it targets web search at the specific risk categories `risk_agent` just flagged (see `research_agent._build_queries`) instead of re-issuing the same three generic queries, so the loop is actually looking for something the first pass didn't already see.
+The core architectural pattern is the conditional edge after risk assessment. If the risk score is 0.7 or more, web search returned something, the pipeline has made fewer than three passes and there is time left, the graph routes back to the research agent for a deeper pass. Otherwise it proceeds to synthesis. The re-research pass is not a repeat of the first: it targets web search at the specific risk categories `risk_agent` just flagged (see `research_agent._build_queries`) instead of re-issuing the same three generic queries, so the loop is actually looking for something the first pass didn't already see.
 
 The second pattern is the abstention path. Synthesis checks for evidence *before* it asks a model to reason about it — no retrieved chunks and no EDGAR figures means the LLM is never called, and the report is constructed directly as `INSUFFICIENT_DATA`.
 
@@ -74,11 +74,11 @@ The second pattern is the abstention path. Synthesis checks for evidence *before
 | Tool | Role | Why |
 |------|------|-----|
 | LangGraph | Multi-agent orchestration | Stateful graph with conditional routing. Production standard in 2026. Shows deep agentic architecture understanding. |
-| OpenRouter | LLM inference | Model-agnostic. One API key for any model. Pinned to a concrete free slug (`meta-llama/llama-3.3-70b-instruct:free`) rather than `openrouter/auto`, so the default can never route to a paid model; swap it with `PRIMARY_MODEL`. |
+| OpenRouter | LLM inference | Each model step has an ordered list of tested free models ([`docs/model-selection.md`](docs/model-selection.md)). An error, a timeout, an empty or cut-off answer or invalid JSON moves on to the next, within one shared time limit. Anything but a fixed `:free` model is refused at startup, so nothing can be billed. The report names the models that wrote it. |
 | SEC EDGAR API | Financial data + filings | Official US government source. No API key. Real filed figures, not scraped estimates. |
 | ChromaDB | Vector store | Persistent, zero-setup, production-sufficient. Stores and retrieves 10-K filing chunks by semantic similarity, with document ids keyed on CIK. |
 | all-MiniLM-L6-v2 | Embeddings | 80MB, CPU inference, no API cost. Baked into Docker image at build time for fast cold starts. |
-| Pydantic v2 | Structured LLM output | Forces typed schemas on LLM responses. Any deviation raises a ValidationError and triggers a retry. |
+| Pydantic v2 | Structured LLM output | Forces typed schemas on LLM responses. Any deviation raises a ValidationError and the next model is tried. |
 | FastAPI | REST API | Async, auto-generates OpenAPI docs, production grade. |
 | Streamlit | Frontend UI | Clean demo interface with agent progress display and PDF download. |
 | ReportLab | PDF generation | Pure Python PDF. Professional two-page output with financial tables and risk factor sections. |
@@ -120,7 +120,9 @@ finsight-ai/
 │   │   └── llm_metering.py        # Per-call model + token accounting
 │   ├── ui/
 │   │   └── app.py                 # Streamlit UI
+│   ├── samples/                   # Saved reports shown, labelled, when every model is down
 │   ├── evaluation/
+│   │   ├── model_bench.py         # compares free models on identical inputs
 │   │   ├── report_eval.py         # product evaluation of the DueDiligenceReport itself
 │   │   ├── benchmark.py           # retrieval + RAG benchmark (deterministic + RAGAS)
 │   │   ├── ragas_eval.py          # RAGAS quality gate (pass/fail)
@@ -131,13 +133,17 @@ finsight-ai/
 │   └── utils/
 │       ├── config.py              # Pydantic Settings from .env
 │       ├── data_fetchers.py       # EDGAR CIK lookup, 10-K download, XBRL financials
-│       ├── llm_client.py          # OpenRouter wrapper with system message normalisation
+│       ├── llm_client.py          # OpenRouter client: fallback chain, cooldown, time limits
+│       ├── model_catalog.py       # Daily check that approved models are still free
+│       ├── deadline.py            # One wall-clock limit per report
+│       ├── report_store.py        # Finished reports on disk + saved samples
 │       ├── retry.py               # Bounded retry with exponential backoff + jitter
 │       └── pdf_generator.py       # ReportLab PDF generation (free text XML-escaped)
-├── tests/                         # 156 unit tests; no network, no LLM calls
+├── tests/                         # 280+ unit tests; no network, no LLM calls
 ├── benchmarks/
 │   └── measure.py                 # local retrieval/embedding/concurrency measurement
 ├── docs/
+│   ├── model-selection.md         # which free models, in what order, and the test behind it
 │   ├── ENGINEERING_DECISIONS.md   # why each major decision was made
 │   ├── RELEASE_CHECKLIST.md       # release status, limitations, reproducibility
 │   ├── performance.md             # measured retrieval, embedding, concurrency numbers
@@ -424,6 +430,11 @@ returned a report and are timed below.** Full report:
 
 Wall clock: **44.9s mean, 91.4s p95 per report** on the free tier, over 14 reports.
 
+This run predates the fallback chain and the fixed refusal scoring (a crash used to count
+as a correct refusal), and has not been repeated. On 2026-12-29, 18 uncached local reports
+(Apple, JPMorgan, Pfizer, six each) took 12 to 38 s and none was degraded. JPMorgan's signal
+was BUY in three of its six and HOLD in the other three, so do not rely on a single signal.
+
 What changed between the two runs:
 
 - **Abstention, 0.33 to 1.00.** The abstention path described under Key Engineering
@@ -526,7 +537,7 @@ Audited 2026-12-10, at no cost. The full audit record (coverage ledger, findings
 | Secrets on the live Space | HF API, read-only, owner token | The OpenRouter key and model settings are Space **Secrets**; there are no public variables |
 | Dependency vulnerabilities | `pip-audit` | 269 advisories in 39 packages → **26 in 13**, after upgrading everything within the compatible lines and pinning every version exactly. The rest need major migrations and are not reachable from FinSight's code (TODO P2-8) |
 | Secrets or personal data in Langfuse traces | All 672 observations of a run read back through the Langfuse API | No key values, key patterns, emails, prompts or outputs. Spans carry the model name, token counts, latency and session id only |
-| Prompt injection | 8-item set, `src/evaluation/injection_set.json`, run in CI by `tests/test_security.py` | 6 refused at the API (422) before any model call. 2 accepted, but the caller's text never reaches a prompt (see input validation below) |
+| Prompt injection | 8-item set, `src/evaluation/injection_set.json`, run in CI by `tests/test_security.py` | All 8 refused at the API (422) before any model call. For an accepted name, the caller's text never reaches a prompt (see input validation below) |
 | Container | Dockerfile review + `docker build` | Base image `python:3.11-slim`; runs as non-root uid 1000; `.env` and local tooling directories are excluded from the build context |
 
 **Fixed (medium)**
@@ -602,7 +613,7 @@ All data is free, official, and requires no API keys except where noted.
 | Tavily Search API | Recent news, analyst commentary | Free tier |
 | OpenRouter | LLM inference | Free tier |
 
-SEC requires a descriptive `User-Agent`; set `SEC_USER_AGENT` to your app name and real contact email (no default; SEC answers 403 to placeholder addresses)
+SEC requires a descriptive `User-Agent`; set `SEC_USER_AGENT` to your app name and real contact email (no default; SEC's policy asks for a real contact and it may block placeholders)
 before running this against EDGAR at any volume.
 
 ---
@@ -657,7 +668,7 @@ answer — both feed the derived confidence score.
 make install        # pip install -r requirements.txt
 make run-api        # uvicorn on :8000
 make run-ui         # streamlit on its default :8501 (Docker/start.sh serve :7860)
-make test           # pytest tests/ -v  (156 tests, no network, no LLM)
+make test           # pytest tests/ -v  (280+ tests, no network, no LLM)
 make lint           # ruff check src tests && black --check src tests && mypy src
 make product-eval   # deterministic product evaluation
 make benchmark      # retrieval + RAGAS benchmark
@@ -713,29 +724,30 @@ multiple API workers or replicas actually requires beyond this split.
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `OPENROUTER_API_KEY` | Yes | From openrouter.ai/keys. Free tier includes Llama 3.3 70B. |
+| `OPENROUTER_API_KEY` | Yes | From openrouter.ai/keys. Only free models are ever called. |
 | `TAVILY_API_KEY` | Optional | Enables web search. Skipped gracefully when absent. |
 | `FINSIGHT_API_KEY` | Optional | When set, `/analyze*` requires an `X-API-Key` header. Unset = auth disabled (fail-open, logged at startup). |
 | `LANGFUSE_PUBLIC_KEY` | Optional | From cloud.langfuse.com. Enables LLM call tracing. |
 | `LANGFUSE_SECRET_KEY` | Optional | From cloud.langfuse.com. |
 | `LANGFUSE_HOST` | Optional | Defaults to `https://cloud.langfuse.com`. |
-| `PRIMARY_MODEL` | Optional | Defaults to `meta-llama/llama-3.3-70b-instruct:free`. Any OpenRouter model string. |
+| `PRIMARY_MODEL` | Optional | Empty by default. One `:free` model to try before the tested lists. Any other model stops startup; `openrouter/free` is treated as empty, because it is always the last try. |
+| `RISK_MODELS`, `SYNTHESIS_MODELS` | Optional | JSON lists that replace the tested order in `src/utils/config.py`. `:free` models only. |
+| `EVAL_MODEL` | Optional | The one model evaluations use, with no fallback. |
+| `REPORTS_DIR` | Optional | Finished reports. Defaults to `./data/reports`; `/data/reports` in Docker. |
 | `OPENROUTER_BASE_URL` | Optional | Defaults to `https://openrouter.ai/api/v1`. |
 | `CHROMA_PERSIST_DIR` | Optional | Defaults to `./data/chroma`. Set to `/data/chroma` in Docker. |
-| `SEC_USER_AGENT` | **Required** for EDGAR | `"<App> <your email>"`. SEC requires a real contact and answers 403 to placeholders; there is no default. |
+| `SEC_USER_AGENT` | **Required** for EDGAR | `"<App> <your email>"`. SEC's policy asks for a real contact; there is no default. |
 | `LOG_LEVEL` | Optional | Defaults to `INFO`. |
 | `API_URL` | Optional | Read by the Streamlit UI. Defaults to `http://localhost:8000`; set to `http://api:8000` by the `split` compose profile. |
 | `RAGAS_JUDGE_PROVIDER` | Optional | `openrouter` (default) or `ollama`. |
 | `MAX_ANALYSES_PER_DAY` | Optional | Uncached analyses allowed per UTC day across all visitors (default 40). Protects the shared free LLM quota. |
-| `RAGAS_JUDGE_MODEL` | Optional | Defaults to `nvidia/nemotron-3-ultra-550b-a55b:free` (validated by `trust_eval judge-check`). Independent of `PRIMARY_MODEL`. |
+| `RAGAS_JUDGE_MODEL` | Optional | Defaults to `nvidia/nemotron-3-ultra-550b-a55b:free` (validated by `trust_eval judge-check`). Independent of the report models. |
 | `RAGAS_MAX_SAMPLES` | Optional | `0` = all. Caps a run under free-tier daily limits. |
 
 The remaining RAGAS knobs — per-metric thresholds, judge timeout, worker count, and the
 Ollama model and base URL — are defined with their defaults in
-[`src/utils/config.py`](src/utils/config.py). `MAX_AGENT_ITERATIONS` and `RISK_THRESHOLD`
-also live there, but the conditional edge in `src/graph/workflow.py` currently hardcodes
-both values, so setting them has no effect; wiring them through is tracked in the
-roadmap.
+[`src/utils/config.py`](src/utils/config.py). `MAX_AGENT_ITERATIONS`, `RISK_THRESHOLD`
+and the time limits (`REPORT_DEADLINE_S` and the `LLM_*` settings) live there too.
 
 ---
 
@@ -766,6 +778,10 @@ roadmap.
 - **`citation_attribution` is currently failing its gate** at 0.8182 against 0.90, and
   `signal_stability` is unmeasured. Both are reported as such rather than smoothed over;
   see Evaluation above.
+- **The investment signal is experimental and not stable.** In six uncached runs on
+  2026-12-29, on the same filing and at temperature 0, JPMorgan got BUY three times and HOLD
+  three times. No signal has been checked against real outcomes. The page and the PDF say so
+  beside every signal. Not investment advice.
 - The job store, response cache, and rate limiter are **in-process dicts**: correct only
   under a single uvicorn worker, lost on restart, and per-replica if scaled out. This is
   the documented ceiling of the single-container deployment, not an oversight.
@@ -777,8 +793,9 @@ roadmap.
   metrics are the reliable signal. The RAGAS numbers are supplementary.
 - Tavily web search is best-effort and gracefully skipped if the API key is missing.
 - Free LLMs on OpenRouter are slow under load and daily-capped — a full RAGAS run may
-  need the local Ollama judge or a cap (`RAGAS_MAX_SAMPLES`). Typical analysis takes
-  45–135 seconds; under free-tier rate limiting it can degrade to 4–5 minutes.
+  need the local Ollama judge or a cap (`RAGAS_MAX_SAMPLES`). 18 uncached
+  local reports on 2026-12-29 took 12 to 38 seconds. A report that cannot finish ends after
+  about 160 seconds with a clear error or a labelled saved sample.
 - Streamlit is launched with `--server.enableXsrfProtection=false` and CORS
   disabled (`start.sh`). This was a deliberate tradeoff to let the Streamlit
   UI call the FastAPI backend inside the same single-container deployment

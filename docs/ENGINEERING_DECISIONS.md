@@ -20,7 +20,7 @@ measurement, the numbers come from the benchmark harness
 - **Alternatives:** (a) a plain function pipeline; (b) LangChain `SequentialChain`;
   (c) a hand-rolled state machine; (d) LangGraph.
 - **Chosen:** LangGraph `StateGraph` with a conditional edge after risk assessment
-  (`src/graph/workflow.py`): `risk_score > 0.7 and iterations < 3` routes back to
+  (`src/graph/workflow.py`): `risk_score >= 0.7 and iterations < 3` (plus web results and time left) routes back to
   research, otherwise proceeds to synthesis.
 - **Tradeoffs:** LangGraph adds a dependency and a small learning curve versus a
   bare function pipeline. In return we get explicit nodes/edges, typed state, and

@@ -34,7 +34,7 @@ Streamlit UI.
 
 ```
 POST /analyze  ──►  LangGraph workflow (src/graph/workflow.py)
-                     research ──► filing ──► risk ──┬─(score>0.7 & iters<3)─► research (loop, max 3)
+                     research ──► filing ──► risk ──┬─(score>=0.7 & iters<3 & web results & time)─► research (loop, max 3)
                                                     └─(else)────────────────► synthesis ──► END
 ```
 
@@ -52,7 +52,8 @@ POST /analyze  ──►  LangGraph workflow (src/graph/workflow.py)
 
 Supporting modules: `src/graph/state.py` (TypedDict + `Annotated[int, add]`
 reducer on `iterations`), `src/models/schemas.py` (Pydantic v2 report schema),
-`src/utils/` (config, EDGAR data fetchers, OpenRouter LLM client, PDF), `src/rag/`
+`src/utils/` (config, EDGAR data fetchers, OpenRouter client with the free-model
+fallback chain, daily model check, report deadline, saved reports, PDF), `src/rag/`
 (ingestion, retriever, local sentence-transformers embeddings),
 `src/observability/tracer.py` (Langfuse over OTLP/HTTP — see §6), `src/api/`
 (FastAPI app + routes), `src/ui/app.py` (Streamlit), `src/evaluation/ragas_eval.py`
@@ -174,10 +175,14 @@ Still live:
   `tracer.py` now posts OTLP/JSON spans to `/api/public/otel/v1/traces` with
   `requests` and reads back via `GET /api/public/v2/observations`. The SDK pin was
   removed on 2026-12-10 (image build verified).
-- **`PRIMARY_MODEL=openrouter/free` is a model lottery.** One 50-question run was
-  answered by 8 different models (down to a 1.7B one), and 6 answers came back
-  empty because reasoning/runaway output hit `max_tokens=2048`. The config default
-  `meta-llama/llama-3.3-70b-instruct:free` is no longer listed either. See TODO.
+- **Free models vanish, refuse and stall.** The report steps use the tested lists in
+  `config.py` (`docs/model-selection.md`); change them only after `model_bench`. The three
+  leading models share one provider (NVIDIA). `RAGAS_JUDGE_MODEL` (Nemotron 3 Ultra) answered
+  404 at every try on 2026-12-29 although it is still listed: check it before a judged run.
+- **An HTTP client timeout does not bound a model call.** OpenRouter sends whitespace while a
+  model works. Use `call_with_limit` (`src/utils/deadline.py`) for anything that may stall.
+- **The Space has no persistent storage** (HF API, 2026-12-29), so `/data` is empty after each
+  restart: Chroma re-ingests and saved reports fall back to `src/samples`.
 - **Ingestion keeps only the first 150k cleaned characters.** After the XBRL-header
   fix, 14 of 50 trust-set evidence spans (mostly MD&A, 7A, 1C) still sit past the
   cap. Existing Chroma stores ingested before the fix hold XBRL junk chunks:
@@ -204,6 +209,11 @@ Still live:
   retrieval is for qualitative content only.
 - When touching the graph state, remember `iterations` uses an `add` reducer:
   return `{"iterations": 1}` to increment, never a running total.
+- Evaluations name one model (`EVAL_MODEL`, or `pin_model`) and never fall back, so every
+  score belongs to a known model.
+- Company resolution goes through `resolve_company` only; reports are cached by CIK. A
+  degraded report (including one missing its filing text or its EDGAR figures) is held in
+  memory for ten minutes and never saved.
 - Keep the four-agent contract intact: each node returns a partial state dict.
 - `research_agent` replaces `company_name` in state with the SEC's registered
   title for the resolved CIK, and rejects a `company_ticker` whose CIK differs

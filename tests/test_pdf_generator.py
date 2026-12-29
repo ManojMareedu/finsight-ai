@@ -66,3 +66,14 @@ def test_abstention_is_visible_in_the_pdf_the_user_downloads():
 
     assert "NO EVIDENCE GATHERED" in text
     assert "INSUFFICIENT_DATA" in text
+
+
+def test_the_signal_is_labelled_experimental_before_anything_else_is_said():
+    # Only the printed strings, joined: a long sentence wraps over several of them.
+    printed = re.findall(r"\((.*?)\) Tj", _pdf_text(generate_pdf(_hostile_report())))
+    text = " ".join(" ".join(printed).split())
+    note = (
+        "Experimental. This signal can change between runs and has not been checked against "
+        "real outcomes. Not investment advice."
+    )
+    assert text.index("Signal:") < text.index(note) < text.index("Executive Summary")

@@ -128,13 +128,9 @@ non-blocking future work: P2-3 (deferred — architecture), P2-4 remainder, P2-5
   causes, before/after for the XBRL-header fix, CI regression gate. See WORKLOG
   2026-12-10 and README "RAG trust evaluation".
 
-- [ ] **P1-13 · Answers from `openrouter/free` are a model lottery.** One run was
-  served by 8 models (incl. a 1.7B one); 6/50 answers were empty because hidden
-  reasoning or runaway output hit `max_tokens=2048` (`finish_reason=length`, no
-  content). Pin `PRIMARY_MODEL` to one validated free model and treat an empty /
-  length-truncated completion as retryable in `chat()`. The `config.py` default
-  `meta-llama/llama-3.3-70b-instruct:free` is no longer listed on OpenRouter.
-  Re-run `make trust-eval` to confirm the empty-answer class goes to 0.
+- [x] **P1-13 · Answers from `openrouter/free` are a model lottery.** DONE 2026-12-29: tested
+  fallback chain (`docs/model-selection.md`); empty and cut-off answers count as failures. The
+  empty-answer rate on the 50 questions has not been re-measured (needs a judged-size run).
 
 - [ ] **P1-14 · Ingestion truncates the 10-K at 150k characters.** After the
   XBRL-header fix, 14/50 trust-set evidence spans (mostly Item 7 MD&A, 7A, 1C) are
@@ -194,6 +190,47 @@ non-blocking future work: P2-3 (deferred — architecture), P2-4 remainder, P2-5
   added; disable `/docs` where :8000 is ever published. Also: the audit's deferred
   Chroma write-side unit (check-then-act re-ingest, stale tail chunks on a shorter
   newer filing) needs its own review pass.
+
+- [x] **P1-18 · Wrong company from a loose name match.** DONE 2026-12-29. With no
+  ticker, which is how the page always calls the API, "Ford Motor Company" was
+  analysed as Toyota and "Coca-Cola" as Coca-Cola Europacific Partners. Valid pairs
+  (Coca-Cola + KO) were refused, and Google + TSLA skipped the check. See WORKLOG.
+
+### Code review of PR 12 (2026-12-29): points still open
+
+Fixed on `reliability` as they are reached; each is checked off in place.
+
+- [x] **P1-19 · Report cache is keyed by typed text, not by company.** DONE: keyed by CIK.
+- [x] **P1-20 · Refused requests spend the shared daily budget.** DONE: resolved first.
+- [x] **P1-21 · Score gate baseline predates the XBRL-header fix.** DONE: 0.72 in index,
+  0.48 in the top 8, and `evidence_in_index` is now gated.
+- [x] **P1-22 · Langfuse export blocks the request thread** (up to 15 s per call). DONE.
+- [x] **P1-23 · A pinned model repeats the same bad JSON** (retry at temperature 0).
+  DONE: bad JSON now goes to a different model.
+- [ ] **P1-24 · Product evaluation leaves the pinned corpus.** `report_eval` looks up
+  Chroma by SEC title but the snapshot is stored under short names, so it ingests the
+  live 10-K over the pinned chunks. Affects evaluation results, not the demo.
+- [x] **P1-25 · Trust-eval answers can be credited to the wrong model** when
+  `RAGAS_JUDGE_PROVIDER=ollama`. DONE: one `answer_model()` names it everywhere.
+- [ ] **P1-26 · The investment signal is not stable.** JPMorgan gave BUY 3 times and HOLD 3
+  times in six runs on 2026-12-29 at temperature 0; Microsoft gave BUY, then STRONG_BUY. Measure with `report_eval` before relying on it.
+- [ ] **P1-27 · The judge model answers 404.** Nemotron 3 Ultra failed at every try on
+  2026-12-29. A judged `trust_eval` run is blocked until a judge is chosen with `judge-check`.
+- [ ] **P2-20 · An overrun model call is abandoned, not cancelled.** Its thread lives until
+  the provider closes the connection. Stream and close it if threads ever pile up.
+- [ ] **P2-14 · `trust_eval run` does not check for missing filings** (`retrieval` does).
+- [ ] **P2-15 · `make trust-eval` runs no judge** when `judge_check.json` selected none,
+  then overwrites the latest result without judged scores.
+- [ ] **P2-16 · An old `.env` with `SEC_EDGAR_USER_AGENT` stops the app at startup**
+  (renamed setting, unknown keys are refused).
+  Only a `.env` file does this. As a Space secret it is ignored (tested in the container on
+  2026-12-29), but it does not replace `SEC_USER_AGENT`, which is required.
+- [ ] **P2-17 · Real names are refused by the input pattern:** accented letters, curly
+  apostrophes, "Yahoo!"; also an empty ticker string or a leading space.
+- [ ] **P2-18 · (low) The 4 KB body limit reads only `Content-Length`,** so a chunked
+  request passes it. The API is container-internal on the Space.
+- [ ] **P2-19 · (low) `X-Forwarded-For` is trusted with no proxy in front** (docker-compose
+  only), so a scripted visitor can choose its own rate-limit bucket.
 
 - [~] **P1-5b · Wire eval into an automated gate + self-contained fixture.**
   **PARTIAL 2026-12-10:** `eval.yml` now runs on every PR touching `src/`: trust-set

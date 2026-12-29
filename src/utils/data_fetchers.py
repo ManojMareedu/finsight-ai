@@ -1,8 +1,9 @@
 import logging
 import re
 import time
+import unicodedata
 from functools import lru_cache
-from typing import Iterator, Optional
+from typing import Iterator, NamedTuple, Optional
 
 import requests
 from bs4 import BeautifulSoup
@@ -48,6 +49,11 @@ class CompanyNotResolvedError(Exception):
     a wrong guess silently analyzes the wrong company."""
 
 
+class CompanyLookupUnavailableError(Exception):
+    """SEC's company list could not be read (SEC down, SEC_USER_AGENT unset).
+    Nothing is wrong with the name the caller typed, so do not say there is."""
+
+
 # Fallback map for common companies where name-to-ticker is ambiguous.
 #
 # T0-4: this duplicates data that _get_edgar_tickers() also has, but it isn't
@@ -89,6 +95,11 @@ KNOWN_TICKERS: dict[str, str] = {
     "airbnb": "ABNB",
     "palantir": "PLTR",
     "coinbase": "COIN",
+    # Brands whose obvious match in SEC's list is a different company
+    # (Citi Trends, Helmerich & Payne) or that SEC spells differently.
+    "citi": "C",
+    "hp": "HPQ",
+    "steve madden": "SHOO",
 }
 
 
@@ -114,6 +125,30 @@ def resolve_ticker(company_name: str, provided_ticker: str = "") -> Optional[str
     return None
 
 
+_TITLE_NOISE_RE = re.compile(r"/[a-z]{2,3}/?$|['\u2019.]")
+_FILLER_WORDS = {
+    *("the", "and", "inc", "incorporated", "corp", "corporation", "co", "company", "companies"),
+    *("ltd", "llc", "plc"),
+}
+
+
+# Words people add to a company's name without meaning another company.
+_GENERIC_LAST_WORDS = {"motors", "group", "holdings"}
+
+
+def _name_words(name: str) -> list[str]:
+    """A name reduced to the words that identify the issuer, so "Coca-Cola" and
+    "COCA COLA CO", or "Ford Motor Company" and "FORD MOTOR CO", compare equal."""
+    text = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower().strip()
+    words = re.findall(r"[a-z0-9]+", _TITLE_NOISE_RE.sub("", text))
+    return [w for w in words if w not in _FILLER_WORDS] or words
+
+
+def _contains_words(haystack: list[str], needle: list[str]) -> bool:
+    n = len(needle)
+    return any(haystack[i : i + n] == needle for i in range(len(haystack) - n + 1))
+
+
 def get_company_cik(company_name: str) -> Optional[str]:
     """
     Use EDGAR's company_tickers.json for reliable CIK lookup.
@@ -131,44 +166,86 @@ def get_company_cik(company_name: str) -> Optional[str]:
 
     name_lower = company_name.lower().strip()
 
-    # Pass 0: exact SEC title (the canonical name research_agent hands
-    # downstream), so a canonical name always maps back to its own CIK rather
-    # than to an earlier title that merely contains it.
+    # Exact SEC title first: the canonical name handed downstream must always map
+    # back to its own CIK. Then brand names SEC does not list ("Google"), which
+    # go before tickers because "HP" is also Helmerich & Payne's symbol. Then an
+    # exact ticker (the user typed "TSLA").
     for _ticker, title, cik in tickers:
         if name_lower == title.lower():
             return cik
+    for symbol in filter(None, (resolve_ticker(company_name), name_lower.upper())):
+        for ticker, _title, cik in tickers:
+            if symbol == ticker.upper():
+                return cik
 
-    # Pass 1: exact ticker match (e.g. user typed "TSLA")
-    for ticker, _title, cik in tickers:
-        if name_lower == ticker.lower():
-            return cik
-
-    # Pass 2: company name contains the search term
-    for _ticker, title, cik in tickers:
-        if name_lower in title.lower():
-            return cik
-
-    # Pass 3: a whole word from the company name matches a whole word in the
-    # SEC title (tightened from substring matching, which let "Intelsat"
-    # match "Intel" and "American Airlines" match "American Express").
-    name_words = [w for w in name_lower.split() if len(w) > 3]
-    for _ticker, title, cik in tickers:
-        title_words = set(title.lower().split())
-        if any(word in title_words for word in name_words):
-            return cik
+    # Then by the identifying words, strictest rule first. A rule is tried on the
+    # whole list before the next, looser one: taking the first title that shared
+    # one word is what sent "Ford Motor Company" to Toyota Motor.
+    name = _name_words(company_name)
+    if not name:
+        return None
+    joined = "".join(name)
+    titles = [(_name_words(title), cik) for _ticker, title, cik in tickers]
+    rules = (
+        lambda t: "".join(t) == joined,  # same name, spacing and punctuation aside
+        lambda t: t[: len(name)] == name,  # "JPMorgan" -> "JPMORGAN CHASE & CO"
+        lambda t: _contains_words(t, name),  # "Lauder" -> "ESTEE LAUDER COMPANIES"
+        lambda t: len(joined) >= 4 and "".join(t).startswith(joined),  # "Citi" -> "CITIGROUP"
+        # "Tesla Motors" -> "Tesla, Inc.", but "Apple Bank" is not Apple.
+        lambda t: name[-1] in _GENERIC_LAST_WORDS and name[:-1] == t,
+    )
+    for rule in rules:
+        for title_words, cik in titles:
+            if title_words and rule(title_words):
+                return cik
 
     logger.warning(f"No CIK found for: {company_name}")
     return None
 
 
-def get_company_title(cik: str) -> Optional[str]:
-    """The SEC's registered title for a CIK (e.g. "Apple Inc."), or None."""
+class Company(NamedTuple):
+    cik: str
+    title: str  # SEC's registered name
+    ticker: str
+
+
+def resolve_company(company_name: str, provided_ticker: str = "") -> Company:
+    """The one issuer a request is about, or CompanyNotResolvedError.
+
+    A supplied ticker decides the company, but only if the name could mean that
+    company too: it resolves there by itself, or its words appear in that
+    company's registered title. Everything else is refused, including a name SEC
+    does not know, so typed text can never label another company's report.
+    """
     try:
         tickers = _get_edgar_tickers()
     except Exception as e:
-        logger.error(f"Failed to fetch EDGAR company list: {e}")
-        return None
-    return next((title for _t, title, c in tickers if c == str(cik)), None)
+        raise CompanyLookupUnavailableError(
+            "SEC's company list could not be read, so no company can be looked up right now."
+        ) from e
+
+    wanted = provided_ticker.strip().upper().replace(".", "-")
+    if wanted:
+        match = next((row for row in tickers if row[0].upper() == wanted), None)
+        if match is None:
+            raise CompanyNotResolvedError(f"'{wanted}' is not a ticker SEC lists.")
+        ticker, title, cik = match
+        words = _name_words(company_name)
+        if get_company_cik(company_name) != cik and not (
+            words and _contains_words(_name_words(title), words)
+        ):
+            raise CompanyNotResolvedError(
+                f"Ticker '{wanted}' is {title}, which does not match '{company_name}'."
+            )
+        return Company(cik, title, ticker)
+
+    found = get_company_cik(company_name)
+    if not found:
+        raise CompanyNotResolvedError(
+            f"Could not resolve '{company_name}' to a known ticker or SEC CIK."
+        )
+    ticker, title, cik = next(row for row in tickers if row[2] == found)
+    return Company(cik, title, ticker)
 
 
 @lru_cache(maxsize=1)

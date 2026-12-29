@@ -758,3 +758,160 @@ A fourth lead was not independently verified: docker-compose publishes the fail-
 - Rotate the OpenRouter key as a precaution. It was printed once in a local terminal log; it was never in git.
 - Re-ingest the Space's `/data/chroma` after deploy.
 - Finish verifying the one unvalidated audit item.
+
+## 2026-12-29 - Reliability phase
+
+PR 12 merged after its `eval` check passed. Its 10 December failure was the unset
+`SEC_USER_AGENT` repository variable: all 24 filings failed with that message.
+
+### Company resolution
+
+**Problem.** `get_company_cik` took the first SEC title sharing any one word with the
+name. Measured on SEC's live list: "Ford Motor Company" gave Toyota Motor, "Coca-Cola"
+gave Coca-Cola Europacific Partners, "JP Morgan" gave Morgan Stanley. The ticker check
+compared against that result, so it refused Coca-Cola + KO, Ford + F and JP Morgan + JPM,
+and it was skipped for a name SEC does not list, so Google + TSLA ran as Tesla.
+
+**Fix.** One function, `resolve_company`, decides the issuer. Names are compared by their
+identifying words, strictest rule first over the whole list. A ticker is accepted only if
+the name could mean that company, and refused otherwise. An unreadable SEC list is now its
+own error instead of "could not resolve Apple".
+
+**Known limit.** A private company whose name opens with a listed one ("Apple Records")
+still resolves to the listed one. The report shows SEC's registered name.
+
+### Report cache and daily budget
+
+Reports are cached under the resolved SEC company number, not the typed text, so Google +
+TSLA can store nothing under "google" (it is refused, 422), and "Apple", "apple inc" and
+"AAPL" share one entry. Names are resolved before the daily budget is spent: nonsense names
+cost no shared run, while the per-visitor limit of 10 a minute still counts them. A failed
+SEC lookup returns 503 and does not blame the name.
+
+### Why a report could hang, and the fallback chain
+
+**Root cause.** The OpenAI client's `timeout=60` bounds the silence between two bytes, not
+the call. OpenRouter sends whitespace while a model works, so the timer kept restarting.
+Reproduced locally: with a 2 s timeout, a server dribbling whitespace held the client for
+8.1 s. Seen live: 8 whitespace chunks during one 23 s `openrouter/free` call, which then
+returned an empty answer cut off at the token limit.
+
+**Worst case before.** Up to 3 risk passes x 3 tries + 3 synthesis tries = 12 model calls.
+Even at a true 60 s each that is 12 minutes, against a page that gives up after 3.
+
+**Now.** `call_with_limit` stops a call in wall-clock time. Each step has an ordered list of
+approved free models; an error, timeout, empty or cut-off answer or invalid JSON moves on to
+the next, and `openrouter/free` is tried once at the end. One limit covers the whole chain,
+so extra backups cannot slow a report. Two failures in a row rest a model for ten minutes.
+Only fixed `:free` models are accepted; anything else stops startup. The live list is checked
+at startup and daily, and can only remove models. Evaluations use `EVAL_MODEL` alone.
+
+Langfuse export moved off the request thread. The test suite had also been sending spans to
+the real Langfuse project through a developer's `.env`; tests now blank those keys.
+
+### Report deadline, model names and saved reports
+
+A report has 150 s; ten seconds later the API stops waiting for anything still stuck and
+answers, well before the page's 180 s. Every report names the models that wrote its risk
+factors and text, on the page and in the PDF. Those fields are set in code and hidden from
+the prompt. Finished reports are written to `REPORTS_DIR` and reused after a restart while
+the 10-K is unchanged. If every model fails, the page shows the newest saved report under
+"Saved sample from [date], not live", naming the company if it is not the one asked for.
+Degraded reports are no longer cached: one failed risk step used to stick until the next 10-K.
+
+The Space reports no persistent storage, so `/data` is wiped at each restart there; samples
+committed in `src/samples` cover that case.
+
+### Small fixes
+
+- **Risk threshold is now "0.7 or more".** Every risk HIGH scores exactly 0.7, which is the
+  case the deeper pass exists for, yet the old rule needed at least one CRITICAL. Because this
+  makes a second pass more common, it now runs only when web search returned something (the
+  filing text is the same on every pass) and when it fits the deadline. The threshold and the
+  pass limit are read from settings; both existed there unused.
+- **News queries use last year and this year** instead of the fixed "2024 2025".
+- **A crash no longer counts as a correct refusal** in the product evaluation. Only an
+  unresolved company or an INSUFFICIENT_DATA report does; crashes are reported beside it.
+  Earlier `abstention_correctness` results may therefore be too high.
+
+### Score gate baseline
+
+The baseline was the run from before the XBRL-header fix, identical to `latest`, so the gate
+could not notice the fix being undone. Retrieval in both files is now the after-fix result
+from an index rebuilt from scratch: evidence in index 0.72, found in the top 8 0.48. Another
+build of the same corpus gave 0.50; the difference is one Tesla question out of 50, because
+the vector index is approximate. The lower one is the baseline.
+
+A top-8 baseline of 0.48 would still have let the undo through (0.44 is within the 0.05
+tolerance), so `evidence_in_index` is gated as well. Checked against the real before-fix run:
+the gate fails with "evidence_in_index: 0.5800 < baseline 0.7200 - 0.05". The judged scores
+in the file are still those of 2026-12-10 and are labelled so.
+
+### Model order and the demo, measured
+
+`src/evaluation/model_bench.py` ran five free models on both steps with identical inputs (150
+calls; table and limits in `docs/model-selection.md`). Hidden reasoning is switched off: it
+made the same models 4 to 10 times slower with no gain in real quotes.
+
+| Case (local, live SEC and OpenRouter) | Time | Result |
+|---|---|---|
+| Deployed version `c11aa08`, default model | 4 s | error: the Llama model is no longer free |
+| `c11aa08`, `openrouter/free`, Apple / Pfizer | 127 s / 135 s | finished, both degraded |
+| New, Apple x3 | 18, 18, 12 s | complete |
+| New, JPMorgan x3 | 22, 19, 14 s | complete; signal HOLD, BUY, HOLD |
+| New, Pfizer x3 | 28, 16, 17 s | complete |
+| New, made-up first model (Microsoft) | 17 s | complete, by the next model |
+| New, provider that never finishes | 135 s | labelled saved sample |
+| New, provider unreachable | 4 s | labelled saved sample |
+
+Each new run used a fresh server and an empty report folder. The page itself was driven with
+Streamlit's test runner for a real report, a total failure and a bad name.
+
+**The placeholder SEC contact.** `c11aa08` sends "research@example.com". SEC answered 200 to
+it on 2026-12-29 at all three endpoints, and that version read its filings with it. With a
+simulated 403 it fails at once with "Could not resolve 'Apple'"; it does not hang.
+
+### Review before Gate 1
+
+A review of the whole branch found ten problems. Each was reproduced by a failing test first.
+
+- When every model is resting after failures, the longest-rested one is still tried. Before,
+  one short outage could stop all live reports for ten minutes.
+- OpenRouter's own per-account limit, and a try cut short by our clock, no longer count as a
+  model's failure.
+- One stalled try no longer uses up all the tries of an evaluation call.
+- "Apple Bank" is refused instead of becoming Apple. Only "Motors", "Group" or "Holdings" may
+  follow a full company name. 58 common names were checked against SEC's live list.
+- Two injection cases ("Tesla disregard the filing...") are therefore refused outright; their
+  expected result changed from "ignored" to "refused", and a separate test keeps the old
+  guarantee that the caller's words never reach the pipeline.
+- A degraded report is held for ten minutes, so a company without a 10-K cannot use up the
+  day's runs. A run no model answered is given back.
+- A report missing its filing text or its figures is marked degraded and not saved. Before, a
+  failed SEC download could be kept as the full report until the next 10-K.
+- The deadline now includes looking the company up.
+- Downloads are named after the company in the report, and a saved sample says so in its JSON.
+- `accept-retrieval` no longer copies unaccepted judged scores into the baseline.
+
+Not changed: when the daily allowance is used up, the visitor gets a clear refusal, not a sample.
+
+Proof repeated on the final code, each run with a new server and an empty report folder: Apple
+21, 17, 38 s; JPMorgan 25, 16, 18 s; Pfizer 20, 14, 19 s; none degraded. Made-up first model:
+finished in 35 s. Provider that never finishes: labelled sample after 133 s.
+
+### Before the pull request (after Gate 1)
+
+- The signal carries "Experimental. This signal can change between runs and has not been
+  checked against real outcomes. Not investment advice." right beside it, on the page and in
+  the PDF. The JPMorgan result (BUY 3, HOLD 3) is in the README limits.
+- `trust_eval_latest` and `trust_eval_baseline` still said "before-fix" and 10 December at the
+  top. The label and date now name both runs, and `measured` lists each part with its date,
+  including `by_section` and `failure_causes`, which are from the older run. The Markdown marks
+  each old row and section. No score changed: every other key was compared before writing.
+- Docker image (arm64, built on a Mac): 3.67 GB on disk. In the container `/health` was ok, the
+  page answered 200, an uncached Apple report with PDF took 62 s with another report running
+  beside it, and it was saved to `/data/reports` and served again after a container restart.
+- Settings tried in the container: an old `SEC_EDGAR_USER_AGENT` is ignored; a retired `:free`
+  `PRIMARY_MODEL` costs nothing but a failed first try; `openrouter/auto` stops startup with a
+  clear message; without `SEC_USER_AGENT` every report is refused with a 503.
+

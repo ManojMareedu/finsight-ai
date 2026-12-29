@@ -1,6 +1,7 @@
 """Network-free tests for the RAG trust evaluation (src/evaluation/trust_eval.py)
 and the Langfuse generation recorded by llm_client.chat()."""
 
+import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -169,3 +170,68 @@ def test_exporter_is_a_no_op_without_keys(monkeypatch):
     exporter.add(tracer.start_trace("x"), 1, None)
     exporter.flush()
     post.assert_not_called()
+
+
+def test_the_gate_catches_the_header_fix_being_undone():
+    """The committed baseline against the real results from before the fix. The old
+    baseline was that same run, so undoing the fix would have passed."""
+    baseline = json.load(open(t.BASELINE_PATH))
+    before_fix = json.load(open("evaluation/results/trust_eval_before_fix.json"))
+    failures = t.gate(before_fix, baseline, t.RETRIEVAL_GATED)
+    assert any(f.startswith("evidence_in_index") for f in failures)
+    assert t.gate(baseline, baseline, t.GATED) == []
+
+
+def test_accepting_retrieval_dates_every_part_and_changes_no_other_score():
+    old = json.load(open("evaluation/results/trust_eval_before_fix.json"))
+    run = {"retrieval": old["retrieval"] | {"mrr": {"value": 0.3, "scored": 50, "total": 50}}}
+    merged = t.with_retrieval(old, run, "2026-12-29", "after the fix")
+
+    assert merged["retrieval"]["mrr"]["value"] == 0.3
+    parts = [k for k in old if k not in ("label", "timestamp", "retrieval")]
+    assert {k: merged[k] for k in parts} == {k: old[k] for k in parts}
+
+    assert merged["timestamp"] == "2026-12-29"
+    assert "retrieval 2026-12-29" in merged["label"] and "2026-12-10" in merged["label"]
+    assert merged["measured"]["retrieval"] == "2026-12-29: after the fix"
+    for part in ("ragas", "by_section", "failure_causes"):
+        assert merged["measured"][part].startswith("2026-12-10") and "before-fix" in (
+            merged["measured"][part]
+        )
+    # A second acceptance must not move the older parts to the newer date.
+    again = t.with_retrieval(merged, run, "2027-01-05", "again")
+    assert again["measured"]["by_section"] == merged["measured"]["by_section"]
+    assert again["label"].count("2026-12-29") == 0
+
+
+def test_the_committed_result_says_which_parts_are_old():
+    for path in (t.LATEST_PATH, t.BASELINE_PATH):
+        result = json.load(open(path))
+        assert result["label"] != "before-fix" and result["timestamp"].startswith("2026-12-29")
+    md = open(t.LATEST_PATH.replace(".json", ".md")).read()
+    assert "retrieval 2026-12-29" in md.splitlines()[0]
+    for heading in ("## By 10-K section", "## Why weak items failed", "## Ten worst questions"):
+        line = next(x for x in md.splitlines() if x.startswith(heading))
+        assert "2026-12-10" in line
+    row = next(x for x in md.splitlines() if x.startswith("| faithfulness"))
+    assert "2026-12-10" in row
+
+
+def test_accepting_retrieval_does_not_accept_a_worse_judged_run(monkeypatch, tmp_path):
+    def result(faithfulness):
+        base = json.load(open(t.BASELINE_PATH))
+        base["ragas"]["faithfulness"]["value"] = faithfulness
+        return base
+
+    latest, baseline = tmp_path / "latest.json", tmp_path / "baseline.json"
+    run = tmp_path / "run.json"
+    latest.write_text(json.dumps(result(0.2)))
+    baseline.write_text(json.dumps(result(0.8)))
+    run.write_text(json.dumps({"retrieval": result(0.8)["retrieval"]}))
+    monkeypatch.setattr(t, "LATEST_PATH", str(latest))
+    monkeypatch.setattr(t, "BASELINE_PATH", str(baseline))
+    argv = ["trust_eval", "accept-retrieval", "--from", str(run), "--why", "test"]
+    monkeypatch.setattr("sys.argv", argv)
+    assert t.main() == 0
+    assert json.loads(baseline.read_text())["ragas"]["faithfulness"]["value"] == 0.8
+    assert json.loads(latest.read_text())["ragas"]["faithfulness"]["value"] == 0.2

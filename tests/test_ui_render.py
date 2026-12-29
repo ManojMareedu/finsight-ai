@@ -39,3 +39,16 @@ def test_a_degraded_report_says_so_in_the_ui(monkeypatch):
 
     clean = _render({**base, "degraded": False}, monkeypatch)
     assert not any(name == "warning" for name, _ in clean)
+
+
+NOTE = (
+    "Experimental. This signal can change between runs and has not been checked against "
+    "real outcomes. Not investment advice."
+)
+
+
+def test_the_signal_is_labelled_experimental_right_beside_it(monkeypatch):
+    report = {"company_name": "X", "investment_signal": "BUY", "confidence_score": 0.9}
+    texts = [text for _, text in _render(report, monkeypatch)]
+    signal = next(i for i, text in enumerate(texts) if "BUY" in text)
+    assert NOTE in texts[signal + 1], "nothing may come between the signal and its warning"

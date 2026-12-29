@@ -7,25 +7,35 @@ from src.agents.research_agent import research_agent
 from src.agents.risk_agent import risk_agent
 from src.agents.synthesis_agent import synthesis_agent
 from src.graph.state import DueDiligenceState
+from src.utils.config import get_settings
+from src.utils.deadline import remaining
 
 logger = logging.getLogger(__name__)
 
 
 def route_after_risk(state: DueDiligenceState) -> str:
     """
-    Conditional edge after risk assessment.
-    If risk is high and we have not looped more than twice,
-    send back to research for a deeper pass.
-    Otherwise proceed to synthesis.
+    Conditional edge after risk assessment: high risk earns a deeper research
+    pass, otherwise go on to synthesis.
+
+    "High" includes the threshold itself. A report whose risks are all HIGH scores
+    exactly 0.7, and that is the case this loop exists for; "more than 0.7" needed
+    at least one CRITICAL.
+
+    A pass is only worth its model call if it can read something new (the filing
+    does not change, only web results do) and still leave time to write the report.
     """
+    settings = get_settings()
     risk_score = state.get("risk_score", 0.0)
     iterations = state.get("iterations", 0)
 
-    if risk_score > 0.7 and iterations < 3:
-        logger.info(
-            f"Risk score {risk_score} > 0.7 and iterations={iterations} "
-            f"— looping back to research"
-        )
+    if (
+        risk_score >= settings.risk_threshold
+        and iterations < settings.max_agent_iterations
+        and state.get("web_search_results")
+        and remaining() > 2 * settings.llm_chain_timeout_s
+    ):
+        logger.info(f"Risk score {risk_score}, iterations={iterations}: looping back to research")
         return "needs_deeper_research"
 
     return "proceed_to_synthesis"

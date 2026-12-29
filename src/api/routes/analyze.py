@@ -12,8 +12,16 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from src.graph.workflow import build_workflow
 from src.models.schemas import AnalyzeRequest, AnalyzeResponse
+from src.utils import report_store
 from src.utils.config import get_settings
-from src.utils.data_fetchers import CompanyNotResolvedError, get_company_cik, get_latest_10k_date
+from src.utils.data_fetchers import (
+    CompanyLookupUnavailableError,
+    CompanyNotResolvedError,
+    get_latest_10k_date,
+    resolve_company,
+)
+from src.utils.deadline import report_deadline
+from src.utils.llm_client import AllModelsFailedError
 from src.utils.pdf_generator import generate_pdf
 
 logger = logging.getLogger(__name__)
@@ -101,9 +109,8 @@ def _check_rate_limit(request: Request) -> None:
 
 
 # --- Per-company response cache --------------------------------------------
-# A plain dict, single process, lost on restart, per-replica — the same ceiling
-# as the rate limiter above, and acceptable for the same reason. A shared store
-# is what this needs to survive a restart or be shared across replicas.
+# A plain dict per process, backed by one file per company on disk
+# (src/utils/report_store.py) so a restart does not throw finished reports away.
 #
 # TTL is not wall-clock: a 10-K is filed annually, so a clock-based expiry is
 # either wrong (too short, recomputes an unchanged report) or wrong the other
@@ -111,36 +118,53 @@ def _check_rate_limit(request: Request) -> None:
 # keyed on the filing date synthesis_agent already stamps onto report_date,
 # and a cache hit re-checks that date against EDGAR (no LLM call) before
 # serving.
+#
+# Entries are keyed by the resolved CIK, never by what the caller typed, so one
+# company's report cannot be served under another's name.
 _MAX_CACHE_ENTRIES = 500
 _report_cache: dict[str, tuple[str, dict]] = {}
 
+# Degraded reports are held briefly and never saved. Long enough that repeated
+# requests for a company without a 10-K do not use up everyone's daily runs, short
+# enough that a report spoiled by an outage gets a new try.
+_DEGRADED_TTL_S = 600.0
+_degraded_reports: dict[str, tuple[float, dict]] = {}
+_now = time.monotonic
 
-def _cache_key(company: str) -> str:
-    return company.strip().lower()
 
-
-def _cached_report(company: str) -> dict | None:
-    cached = _report_cache.get(_cache_key(company))
+def _cached_report(cik: str) -> dict | None:
+    held_at, held = _degraded_reports.get(cik, (0.0, None))
+    if held and _now() - held_at < _DEGRADED_TTL_S:
+        return held
+    cached = _report_cache.get(cik)
     if cached is None:
-        return None
+        saved = report_store.load(cik)
+        if saved is None:
+            return None
+        cached = (saved.get("report_date", ""), saved)
     cached_date, report = cached
     try:
-        cik = get_company_cik(company)
-        latest_date = get_latest_10k_date(cik) if cik else None
+        latest_date = get_latest_10k_date(cik)
     except Exception as e:
-        logger.warning(f"Cache freshness check failed for {company}, recomputing: {e}")
+        logger.warning(f"Cache freshness check failed for CIK {cik}, recomputing: {e}")
         return None
     if latest_date and latest_date != cached_date:
-        logger.info(f"New 10-K filed for {company} ({cached_date} -> {latest_date}), cache stale")
-        del _report_cache[_cache_key(company)]
+        logger.info(f"New 10-K filed for CIK {cik} ({cached_date} -> {latest_date}), cache stale")
+        _report_cache.pop(cik, None)
         return None
+    _report_cache[cik] = cached
     return report
 
 
-def _store_report(company: str, report: dict) -> None:
+def _store_report(cik: str, report: dict) -> None:
+    if report.get("degraded"):
+        _degraded_reports[cik] = (_now(), report)
+        return
+    _degraded_reports.pop(cik, None)
+    report_store.save(cik, report)
     if len(_report_cache) >= _MAX_CACHE_ENTRIES:
         _report_cache.pop(next(iter(_report_cache)))  # evict oldest inserted
-    _report_cache[_cache_key(company)] = (report.get("report_date", ""), report)
+    _report_cache[cik] = (report.get("report_date", ""), report)
 
 
 # --- Daily budget -------------------------------------------------------------
@@ -169,37 +193,78 @@ def _spend_daily_budget() -> None:
         _budget["runs"] += 1
 
 
+def _refund_daily_budget() -> None:
+    """Give back a run no model answered: an outage must not use up the day."""
+    with _budget_lock:
+        _budget["runs"] = max(_budget["runs"] - 1, 0)
+
+
 def _run_pipeline(company: str, ticker: str):
-    """Cache check + workflow.invoke. Runs on a worker thread — see
-    asyncio.to_thread calls below — so it must not touch the event loop."""
-    cached = _cached_report(company)
+    """Resolve + cache check + workflow.invoke, all inside one deadline. Runs on a
+    worker thread — see asyncio.to_thread calls below — so it must not touch the
+    event loop."""
+    with report_deadline(get_settings().report_deadline_s):
+        return _resolve_and_run(company, ticker)
+
+
+def _resolve_and_run(company: str, ticker: str):
+    # Resolve first: a name that is refused here has cost no model call, so it
+    # must not use up a run everyone shares (the per-visitor limit still counts it).
+    cik, company, ticker = resolve_company(company, ticker)
+    cached = _cached_report(cik)
     if cached is not None:
         logger.info(f"Cache hit for {company} — skipping workflow")
         return cached
     _spend_daily_budget()
 
-    result = workflow.invoke(
-        {
-            "company_name": company,
-            "company_ticker": ticker,
-            "iterations": 0,
-            "research_complete": False,
-            "error_messages": [],
-            "web_search_results": [],
-            "news_articles": [],
-            "financial_metrics": {},
-            "filing_chunks": [],
-            "retrieved_context": [],
-            "identified_risks": [],
-            "risk_score": 0.0,
-            "degraded": False,
-            "final_report": None,
-        }
-    )
+    state = {
+        "company_name": company,
+        "company_ticker": ticker,
+        "iterations": 0,
+        "research_complete": False,
+        "error_messages": [],
+        "web_search_results": [],
+        "news_articles": [],
+        "financial_metrics": {},
+        "filing_chunks": [],
+        "retrieved_context": [],
+        "identified_risks": [],
+        "risk_score": 0.0,
+        "degraded": False,
+        "final_report": None,
+    }
+    try:
+        result = workflow.invoke(state)
+    except AllModelsFailedError:
+        _refund_daily_budget()
+        raise
     report = result.get("final_report")
     if report:
-        _store_report(company, report)
+        _store_report(cik, report)
     return report
+
+
+# Extra seconds after report_deadline_s before a run is given up on from outside.
+# The deadline stops model calls and retries; this stops anything else that hangs.
+GRACE_S = 10.0
+
+
+class ReportTimeoutError(Exception):
+    pass
+
+
+async def _run_within_limit(company: str, ticker: str):
+    """_run_pipeline, or ReportTimeoutError: always over before the page gives up.
+    The worker thread cannot be killed; if it finishes late its report is cached."""
+    limit = get_settings().report_deadline_s + GRACE_S
+    try:
+        return await asyncio.wait_for(
+            asyncio.to_thread(_run_pipeline, company, ticker), timeout=limit
+        )
+    except asyncio.TimeoutError:
+        raise ReportTimeoutError(
+            "The report took too long and was stopped. Please try again in a few minutes."
+        ) from None
 
 
 # --- Background jobs --------------------------------------------------------
@@ -231,14 +296,14 @@ def _sweep_jobs(now: float) -> None:
 
 async def _run_job(job_id: str, company: str, ticker: str) -> None:
     try:
-        report = await asyncio.to_thread(_run_pipeline, company, ticker)
+        report = await _run_within_limit(company, ticker)
         if not report:
             _jobs[job_id]["status"] = "error"
             _jobs[job_id]["error"] = "Workflow completed but no report was generated."
         else:
             _jobs[job_id]["status"] = "done"
             _jobs[job_id]["report"] = report
-    except (CompanyNotResolvedError, DailyBudgetExceeded) as e:
+    except (CompanyNotResolvedError, CompanyLookupUnavailableError, DailyBudgetExceeded) as e:
         _jobs[job_id]["status"] = "error"
         _jobs[job_id]["error"] = str(e)
     except Exception as e:
@@ -257,7 +322,7 @@ async def analyze(request: AnalyzeRequest):
     Run the full multi-agent due diligence pipeline for a company.
     Set include_pdf=true to receive a base64-encoded PDF in the response.
 
-    This blocks until the pipeline finishes (45-135s) — same contract as
+    This blocks until the pipeline finishes (at most about 160s) — same contract as
     before. The blocking work now runs in a worker thread (asyncio.to_thread)
     so it no longer holds up the event loop for other requests; a client that
     can't wait that long should use POST /analyze/jobs instead.
@@ -270,11 +335,35 @@ async def analyze(request: AnalyzeRequest):
 
     logger.info(f"Starting analysis for: {company}")
 
+    ticker = request.company_ticker or ""
+    saved_from: str | None = None
+    same_company = True
     try:
-        report = await asyncio.to_thread(_run_pipeline, company, request.company_ticker or "")
+        report = await _run_within_limit(company, ticker)
+    except (AllModelsFailedError, ReportTimeoutError) as e:
+        logger.error(f"No live report for {company}: {e}")
+        cik = resolve_company(company, ticker).cik
+        report = report_store.sample_for(cik)
+        if report is None:
+            timed_out = isinstance(e, ReportTimeoutError)
+            raise HTTPException(
+                status_code=504 if timed_out else 503,
+                detail=(
+                    str(e)
+                    if timed_out
+                    else "None of the free models could write a report just now. "
+                    "Please try again in a few minutes."
+                ),
+                headers={"Retry-After": "300"},
+            )
+        saved_from = report.get("generated_on", "")
+        same_company = report["company_name"] == resolve_company(company, ticker).title
     except CompanyNotResolvedError as e:
         logger.warning(f"Company resolution failed for {company}: {e}")
         raise HTTPException(status_code=422, detail=str(e))
+    except CompanyLookupUnavailableError as e:
+        logger.error(f"Company lookup unavailable: {e.__cause__}")
+        raise HTTPException(status_code=503, detail=str(e), headers={"Retry-After": "60"})
     except DailyBudgetExceeded as e:
         raise HTTPException(status_code=429, detail=str(e), headers={"Retry-After": "3600"})
     except Exception as e:
@@ -295,7 +384,7 @@ async def analyze(request: AnalyzeRequest):
             from src.models.schemas import DueDiligenceReport
 
             report_obj = DueDiligenceReport(**report)
-            pdf_bytes = generate_pdf(report_obj)
+            pdf_bytes = generate_pdf(report_obj, saved_from=saved_from)
             pdf_b64 = base64.b64encode(pdf_bytes).decode("utf-8")
             logger.info(f"PDF generated for {company}: {len(pdf_bytes):,} bytes")
         except Exception as e:
@@ -303,9 +392,11 @@ async def analyze(request: AnalyzeRequest):
             logger.warning(f"PDF generation failed for {company}: {e}")
 
     return AnalyzeResponse(
-        company=company,
+        company=report.get("company_name") or company,
         report=report,
         pdf_base64=pdf_b64,
+        saved_sample_from=saved_from,
+        sample_is_same_company=same_company,
         processing_time_seconds=round(time.time() - start, 2),
     )
 

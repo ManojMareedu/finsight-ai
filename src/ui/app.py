@@ -3,12 +3,15 @@ import base64
 import hashlib
 import json
 import os
+import re
 import secrets
 import time
 from datetime import datetime
 
 import requests
 import streamlit as st
+
+from src.models.schemas import SIGNAL_NOTE, saved_sample_label
 
 st.set_page_config(
     page_title="FinSight AI",
@@ -20,6 +23,22 @@ st.set_page_config(
 # When deployed on HuggingFace the API runs on the same container
 # so we check for an env var first, then fall back to localhost
 API_URL = os.getenv("API_URL", "http://localhost:8000")
+# Longer than the API's own limit for a report (report_deadline_s), so the visitor
+# gets the API's answer, not this timeout.
+REQUEST_TIMEOUT_S = 180
+
+
+def _file_name(report: dict, extension: str) -> str:
+    """Named after the company in the report, which for a saved sample may not be
+    the one the visitor typed."""
+    company = re.sub(r"\W+", "_", report.get("company_name", "")).strip("_")
+    return f"finsight_{company}_{datetime.now():%Y%m%d}.{extension}"
+
+
+def json_download(report: dict, saved_from: str | None) -> tuple[str, str]:
+    """(file name, content); a saved sample says so inside the file too."""
+    marker = {"saved_sample_from": saved_from} if saved_from is not None else {}
+    return _file_name(report, "json"), json.dumps({**marker, **report}, indent=2)
 
 
 def _visitor_key() -> str:
@@ -53,8 +72,14 @@ SIGNAL_COLORS = {
 }
 
 
-def render_report(report: dict) -> None:
+def render_report(report: dict, saved_from: str | None = None, asked_for: str = "") -> None:
     """Render the DueDiligenceReport dict into Streamlit components."""
+
+    if saved_from is not None:
+        text = f"**{saved_sample_label(saved_from)}.** No AI model could write a report just now."
+        if asked_for:
+            text += f" This is {report.get('company_name', 'another company')}, not {asked_for}."
+        st.error(text)
 
     # --- Top metrics row ---
     col1, col2, col3 = st.columns(3)
@@ -65,6 +90,7 @@ def render_report(report: dict) -> None:
         "Investment Signal",
         f"{SIGNAL_COLORS.get(signal, '')} {signal}",
     )
+    col2.caption(SIGNAL_NOTE)
     col3.metric("Confidence", f"{confidence:.0%}")
 
     if signal == "INSUFFICIENT_DATA":
@@ -138,6 +164,13 @@ def render_report(report: dict) -> None:
             for src in sources:
                 st.write(f"- {src}")
 
+    # --- Which models wrote it ---
+    if report.get("synthesis_model"):
+        st.caption(
+            f"Risk factors by {report.get('risk_model') or 'no model'}. "
+            f"Report by {report['synthesis_model']}."
+        )
+
     # --- Disclaimer ---
     disclaimer = report.get("disclaimer", "")
     if disclaimer:
@@ -204,7 +237,7 @@ def main() -> None:
                 # Every visitor reaches the API from this server, so the API
                 # rate-limits on this key instead of on the shared loopback IP.
                 headers={"x-finsight-visitor": _visitor_key()},
-                timeout=180,  # 3 min — free LLMs can be slow
+                timeout=REQUEST_TIMEOUT_S,
             )
             resp.raise_for_status()
             data = resp.json()
@@ -244,7 +277,9 @@ def main() -> None:
         return
 
     # Render the report
-    render_report(report)
+    saved_from = data.get("saved_sample_from")
+    other = saved_from is not None and not data.get("sample_is_same_company")
+    render_report(report, saved_from=saved_from, asked_for=company.strip() if other else "")
 
     st.divider()
 
@@ -252,10 +287,11 @@ def main() -> None:
     dl_col1, dl_col2 = st.columns(2)
 
     with dl_col1:
+        json_name, json_text = json_download(report, saved_from)
         st.download_button(
             label="⬇️ Download JSON Report",
-            data=json.dumps(report, indent=2),
-            file_name=f"finsight_{company.strip().replace(' ', '_')}_{datetime.now():%Y%m%d}.json",
+            data=json_text,
+            file_name=json_name,
             mime="application/json",
         )
 
@@ -263,11 +299,10 @@ def main() -> None:
         pdf_b64 = data.get("pdf_base64")
         if include_pdf and pdf_b64:
             pdf_bytes = base64.b64decode(pdf_b64)
-            fname = f"finsight_{company.strip().replace(' ', '_')}_{datetime.now():%Y%m%d}.pdf"
             st.download_button(
                 label="⬇️ Download PDF Report",
                 data=pdf_bytes,
-                file_name=fname,
+                file_name=_file_name(report, "pdf"),
                 mime="application/pdf",
             )
         elif include_pdf and not pdf_b64:
