@@ -3,6 +3,9 @@ import os
 # EDGAR helpers refuse to build a request without SEC_USER_AGENT. Tests mock
 # every HTTP call, so any non-empty value will do; no address is ever sent.
 os.environ.setdefault("SEC_USER_AGENT", "FinSightAI-tests")
+# A developer's .env holds real Langfuse keys; without this every test that
+# reaches chat() would post spans to their project.
+os.environ["LANGFUSE_PUBLIC_KEY"] = os.environ["LANGFUSE_SECRET_KEY"] = ""
 
 import pytest  # noqa: E402
 

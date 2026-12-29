@@ -3,7 +3,7 @@ import logging
 import re
 
 from src.graph.state import DueDiligenceState
-from src.utils.llm_client import chat
+from src.utils.llm_client import chat, extract_json
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +72,16 @@ def no_evidence(state: DueDiligenceState) -> bool:
     return not state.get("retrieved_context") and not state.get("financial_metrics")
 
 
+def _parse_risks(raw: str) -> list[dict]:
+    """The risk objects in a model's reply; raises if there are none."""
+    # A model sometimes returns a flat list of strings instead of objects (e.g.
+    # ["competition", "supply chain"]); those carry no severity or citation.
+    risks = [r for r in json.loads(extract_json(raw, "[", "]")) if isinstance(r, dict)]
+    if not risks:
+        raise ValueError("no risk objects in the answer")
+    return risks
+
+
 def risk_agent(state: DueDiligenceState) -> dict:
     """
     Agent 3: Risk Assessment.
@@ -101,29 +111,13 @@ def risk_agent(state: DueDiligenceState) -> dict:
 
     logger.info(f"Running risk analysis for {company}")
 
-    try:
-        raw = chat([{"role": "user", "content": prompt}])
-    except Exception as e:
-        logger.warning(f"Risk agent LLM call failed for {company}: {e}")
-        raw = ""
-
-    # Parse the JSON array the LLM returns
     risks: list[dict] = []
     try:
-        clean = raw.strip()
-        if "```" in clean:
-            clean = clean.replace("```json", "").replace("```", "").strip()
-        start = clean.find("[")
-        end = clean.rfind("]") + 1
-        if start != -1 and end > start:
-            parsed = json.loads(clean[start:end])
-            # The LLM sometimes returns a flat list of strings instead of
-            # objects (e.g. ["competition", "supply chain"]) — drop anything
-            # that isn't a dict before the normalisation loop below, which
-            # calls .get() on every element.
-            risks = [r for r in parsed if isinstance(r, dict)]
+        risks = _parse_risks(
+            chat([{"role": "user", "content": prompt}], step="risk", validate=_parse_risks)
+        )
     except Exception as e:
-        logger.warning(f"Risk JSON parse failed: {e}. Raw: {raw[:300]}")
+        logger.warning(f"Risk step got no usable answer for {company}: {e}")
 
     # Degradation is not only a parse failure: a company we retrieved nothing
     # for is degraded no matter how well the model writes about it.

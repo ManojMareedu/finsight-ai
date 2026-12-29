@@ -1,106 +1,229 @@
-"""Network-free tests for src/utils/llm_client.structured_chat retry/backoff.
+"""Network-free tests for the model fallback chain in src/utils/llm_client.py.
 
-F7/J15: structured_chat retried 3x immediately with no backoff or jitter —
-worse than not retrying against a 429. These fail if the backoff is removed
-or the 3-attempt bound disappears."""
+The provider is a scripted fake: each model name maps to what it does."""
 
 import logging
-from unittest.mock import patch
+import threading
+import time
+from types import SimpleNamespace
 
 import pytest
 from pydantic import BaseModel
 
-import src.utils.llm_client as llm_client
+import src.utils.llm_client as llm
+from src.utils.config import Settings
+from src.utils.deadline import report_deadline
 
 
 class _Schema(BaseModel):
     answer: str
 
 
-def test_structured_chat_retries_then_succeeds(monkeypatch):
-    calls = {"n": 0}
-
-    def _fake_chat(messages, model=None, attempts=3):
-        calls["n"] += 1
-        if calls["n"] < 3:
-            raise RuntimeError("transient LLM failure")
-        return '{"answer": "ok"}'
-
-    monkeypatch.setattr(llm_client, "chat", _fake_chat)
-
-    with patch("time.sleep") as mock_sleep:
-        result = llm_client.structured_chat([{"role": "user", "content": "hi"}], _Schema)
-
-    assert result.answer == "ok"
-    assert calls["n"] == 3
-    assert mock_sleep.call_count >= 1  # backoff actually applied between attempts
+class _HttpError(Exception):
+    def __init__(self, status):
+        super().__init__(f"HTTP {status}")
+        self.status_code = status
 
 
-def test_structured_chat_gives_up_after_bound(monkeypatch):
-    def _always_fails(messages, model=None):
-        raise RuntimeError("still down")
-
-    monkeypatch.setattr(llm_client, "chat", _always_fails)
-
-    with patch("time.sleep") as mock_sleep:
-        with pytest.raises(ValueError):
-            llm_client.structured_chat([{"role": "user", "content": "hi"}], _Schema)
-
-    # 3 attempts total -> 2 backoff sleeps (none after the final attempt)
-    assert mock_sleep.call_count == 2
+GOOD = '{"answer": "ok"}'
+CUT_OFF = ("length", '{"answer": "o')
 
 
-def test_structured_chat_does_not_stack_retries_with_chat(monkeypatch):
-    # F-4: structured_chat's own 3-attempt loop must be the only retry layer.
-    # If chat() also retried the raw API call internally, one structured_chat
-    # request could make up to 3x3=9 calls instead of 3.
-    calls = {"n": 0}
+@pytest.fixture
+def provider(monkeypatch):
+    """provider(script) installs the fake and returns the list of models called."""
+    monkeypatch.setattr(llm, "_failures", {})
+    monkeypatch.setattr(llm, "usable", lambda models: list(models))
+    monkeypatch.setattr(llm.time, "sleep", lambda s: None)
 
-    class _RetryableError(Exception):
-        status_code = 500
+    def install(script, **settings):
+        called = []
 
-    class _FakeCompletions:
-        def create(self, **kwargs):
-            calls["n"] += 1
-            raise _RetryableError("boom")
+        def create(**kwargs):
+            model = kwargs["model"]
+            called.append(model)
+            does = script[model]
+            if isinstance(does, list):
+                does = does.pop(0)
+            if callable(does):
+                does = does()
+            if isinstance(does, Exception):
+                raise does
+            finish, content = does if isinstance(does, tuple) else ("stop", does)
+            return SimpleNamespace(
+                model=model,
+                usage=SimpleNamespace(prompt_tokens=1234, completion_tokens=56),
+                choices=[
+                    SimpleNamespace(finish_reason=finish, message=SimpleNamespace(content=content))
+                ],
+            )
 
-    class _FakeClient:
-        chat = type("_C", (), {"completions": _FakeCompletions()})()
+        client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+        monkeypatch.setattr(llm, "get_llm_client", lambda: client)
+        values = {
+            "openrouter_api_key": "test",
+            "primary_model": "",
+            "risk_models": ["t/a:free", "t/b:free"],
+            "synthesis_models": ["t/a:free", "t/b:free"],
+            **settings,
+        }
+        config = Settings(_env_file=None, **values)
+        monkeypatch.setattr(llm, "get_settings", lambda: config)
+        return called
 
-    monkeypatch.setattr(llm_client, "get_llm_client", lambda: _FakeClient())
-
-    with patch("time.sleep"):
-        with pytest.raises(ValueError):
-            llm_client.structured_chat([{"role": "user", "content": "hi"}], _Schema)
-
-    assert calls["n"] == 3
+    return install
 
 
-def test_chat_records_the_provider_token_counts(monkeypatch, caplog):
-    # Metering used to be a monkeypatch applied at import time from the API
-    # module, which stopped counting anything the moment an importer changed
-    # order. It now happens where the response is, and it carries real numbers.
-    class _Usage:
-        prompt_tokens = 1234
-        completion_tokens = 56
+MESSAGES = [{"role": "user", "content": "hi"}]
 
-    class _Message:
-        content = "ok"
 
-    class _Choice:
-        message = _Message()
+@pytest.mark.parametrize(
+    "bad",
+    [
+        _HttpError(404),
+        _HttpError(429),
+        _HttpError(503),
+        "",
+        "   ",
+        None,
+        CUT_OFF,
+        "sorry, no JSON here",
+        '{"wrong": 1}',
+    ],
+    ids=["404", "429", "503", "empty", "blank", "none", "cut-off", "prose", "wrong-schema"],
+)
+def test_a_bad_answer_moves_on_to_the_next_model(provider, bad):
+    called = provider({"t/a:free": bad, "t/b:free": GOOD})
+    used = []
+    assert llm.structured_chat(MESSAGES, _Schema, used=used).answer == "ok"
+    assert called == ["t/a:free", "t/b:free"]
+    assert used == ["t/b:free"], "the report must credit the model that answered"
 
-    class _Response:
-        choices = [_Choice()]
-        usage = _Usage()
 
-    client = llm_client.get_llm_client()
-    monkeypatch.setattr(
-        client.chat.completions, "create", lambda **kwargs: _Response(), raising=True
+def test_the_free_router_is_tried_once_and_only_last(provider):
+    called = provider({"t/a:free": "", "t/b:free": "", "openrouter/free": ""})
+    with pytest.raises(llm.AllModelsFailedError):
+        llm.chat(MESSAGES)
+    assert called == ["t/a:free", "t/b:free", "openrouter/free"]
+
+
+def test_a_made_up_first_model_still_gives_an_answer(provider):
+    called = provider(
+        {"made/up:free": _HttpError(404), "t/a:free": GOOD}, primary_model="made/up:free"
     )
+    assert llm.chat(MESSAGES) == GOOD
+    assert called == ["made/up:free", "t/a:free"]
+
+
+def test_a_bad_key_stops_at_once(provider):
+    # Every model would fail the same way; do not blame or skip the models.
+    called = provider({"t/a:free": _HttpError(401)})
+    with pytest.raises(llm.AllModelsFailedError):
+        llm.chat(MESSAGES)
+    assert called == ["t/a:free"] and llm._failures == {}
+
+
+def test_a_silent_provider_is_cut_off_in_wall_clock_time(provider):
+    """The SDK timeout only bounds the gap between bytes, and OpenRouter sends
+    keep-alive whitespace, so a call could outlive any timeout we set."""
+
+    def stall():
+        threading.Event().wait(3)
+        return GOOD
+
+    called = provider({"t/a:free": stall, "t/b:free": GOOD}, llm_attempt_timeout_s=0.3)
+    started = time.monotonic()
+    assert llm.chat(MESSAGES) == GOOD
+    assert time.monotonic() - started < 1.5
+    assert called == ["t/a:free", "t/b:free"]
+
+
+def test_more_backups_cannot_make_the_chain_longer(provider):
+
+    def stall():
+        threading.Event().wait(2)
+        return GOOD
+
+    models = [f"t/m{i}:free" for i in range(10)]
+    provider(
+        {m: stall for m in [*models, "openrouter/free"]},
+        synthesis_models=models,
+        llm_attempt_timeout_s=0.3,
+        llm_chain_timeout_s=0.8,
+        llm_min_attempt_s=0.1,
+    )
+    started = time.monotonic()
+    with pytest.raises(llm.AllModelsFailedError):
+        llm.chat(MESSAGES)
+    assert time.monotonic() - started < 1.5
+
+
+def test_the_report_deadline_caps_the_chain(provider):
+    called = provider({"t/a:free": GOOD})
+    with report_deadline(0.0):
+        with pytest.raises(llm.AllModelsFailedError):
+            llm.chat(MESSAGES)
+    assert called == []
+
+
+def test_a_model_is_skipped_for_ten_minutes_after_two_failures(provider, monkeypatch):
+    now = {"t": 1000.0}
+    monkeypatch.setattr(llm, "_now", lambda: now["t"])
+    called = provider({"t/a:free": "", "t/b:free": GOOD})
+    for _ in range(3):
+        llm.chat(MESSAGES)
+    assert called == ["t/a:free", "t/b:free", "t/a:free", "t/b:free", "t/b:free"]
+    now["t"] += 599
+    llm.chat(MESSAGES)
+    assert called[-1] == "t/b:free" and called.count("t/a:free") == 2
+    now["t"] += 2
+    llm.chat(MESSAGES)
+    assert called.count("t/a:free") == 3
+
+
+def test_a_success_clears_earlier_failures(provider):
+    provider({"t/a:free": ["", GOOD, "", GOOD], "t/b:free": GOOD})
+    for _ in range(4):
+        llm.chat(MESSAGES)
+    assert "t/a:free" not in llm._failures
+
+
+def test_a_named_model_never_falls_back(provider):
+    """Evaluations: every score must belong to one known model."""
+    called = provider({"t/x:free": _HttpError(503), "t/a:free": GOOD})
+    with pytest.raises(llm.AllModelsFailedError):
+        llm.chat(MESSAGES, model="t/x:free")
+    assert called == ["t/x:free"] * 3
+
+
+def test_a_pinned_run_never_falls_back(provider):
+    called = provider({"t/x:free": ["", GOOD], "t/a:free": GOOD})
+    with llm.pin_model("t/x:free"):
+        assert llm.chat(MESSAGES) == GOOD
+    assert called == ["t/x:free", "t/x:free"]
+
+
+def test_chat_records_the_provider_token_counts(provider, caplog):
+    provider({"t/a:free": GOOD})
     with caplog.at_level(logging.INFO, logger="llm.usage"):
-        assert llm_client.chat([{"role": "user", "content": "hi"}]) == "ok"
+        llm.chat(MESSAGES)
     assert any(
         "prompt_tokens=1234" in r.getMessage() and "completion_tokens=56" in r.getMessage()
         for r in caplog.records
     )
+
+
+def test_a_slow_trace_export_does_not_delay_the_answer(provider, monkeypatch):
+    from src.observability import tracer
+
+    release = threading.Event()
+    exporter = tracer.Exporter()
+    exporter.enabled = True
+    exporter._headers = {}
+    monkeypatch.setattr(tracer, "get_exporter", lambda: exporter)
+    monkeypatch.setattr(tracer.requests, "post", lambda *a, **k: release.wait(3))
+    provider({"t/a:free": GOOD})
+    started = time.monotonic()
+    llm.chat(MESSAGES)
+    assert time.monotonic() - started < 1
+    release.set()

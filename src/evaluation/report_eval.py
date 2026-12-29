@@ -317,6 +317,7 @@ def _injected_corpus(payload: str) -> Iterator[dict]:
 
 def run_pipeline(company: str, ticker: str = "") -> dict:
     from src.graph.workflow import build_workflow
+    from src.utils.llm_client import pin_model
 
     started = time.perf_counter()
     state: dict[str, Any] = {
@@ -336,7 +337,9 @@ def run_pipeline(company: str, ticker: str = "") -> dict:
         "final_report": None,
     }
     try:
-        final = build_workflow().invoke(state)
+        # One known model, no fallback: a score must belong to the model it names.
+        with pin_model(get_settings().eval_model):
+            final = build_workflow().invoke(state)
     except Exception as e:  # noqa: BLE001 - an abstention is a legitimate outcome
         return {
             "company": company,
@@ -539,7 +542,7 @@ def run_product_eval(
         "config": {
             "companies": [e["company"] for e in companies],
             "runs_per_company": runs,
-            "answer_model": settings.primary_model,
+            "answer_model": settings.eval_model,
             "judge_model": settings.ragas_judge_model if include_judge else None,
             "temperature": 0,
             "embedding_model": EMBEDDING_MODEL,

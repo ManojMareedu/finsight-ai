@@ -788,3 +788,24 @@ TSLA can store nothing under "google" (it is refused, 422), and "Apple", "apple 
 cost no shared run, while the per-visitor limit of 10 a minute still counts them. A failed
 SEC lookup returns 503 and does not blame the name.
 
+### Why a report could hang, and the fallback chain
+
+**Root cause.** The OpenAI client's `timeout=60` bounds the silence between two bytes, not
+the call. OpenRouter sends whitespace while a model works, so the timer kept restarting.
+Reproduced locally: with a 2 s timeout, a server dribbling whitespace held the client for
+8.1 s. Seen live: 8 whitespace chunks during one 23 s `openrouter/free` call, which then
+returned an empty answer cut off at the token limit.
+
+**Worst case before.** Up to 3 risk passes x 3 tries + 3 synthesis tries = 12 model calls.
+Even at a true 60 s each that is 12 minutes, against a page that gives up after 3.
+
+**Now.** `call_with_limit` stops a call in wall-clock time. Each step has an ordered list of
+approved free models; an error, timeout, empty or cut-off answer or invalid JSON moves on to
+the next, and `openrouter/free` is tried once at the end. One limit covers the whole chain,
+so extra backups cannot slow a report. Two failures in a row rest a model for ten minutes.
+Only fixed `:free` models are accepted; anything else stops startup. The live list is checked
+at startup and daily, and can only remove models. Evaluations use `EVAL_MODEL` alone.
+
+Langfuse export moved off the request thread. The test suite had also been sending spans to
+the real Langfuse project through a developer's `.env`; tests now blank those keys.
+

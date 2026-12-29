@@ -12,6 +12,7 @@ from src.api.routes.analyze import router as analyze_router
 from src.api.routes.health import router as health_router
 from src.observability.logging import configure_logging, request_id_var
 from src.rag.embeddings import get_embeddings
+from src.utils import model_catalog
 from src.utils.config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -47,6 +48,7 @@ def _check_single_worker() -> None:
 async def _lifespan(_app: FastAPI):
     configure_logging(get_settings().log_level)
     _check_single_worker()
+    model_catalog.refresh()  # drop approved models that are no longer free or listed
     # T0-1: get_embeddings() lazily constructs a SentenceTransformer on first
     # call. Left alone, that first call happens inside a /health request —
     # a model load racing the Dockerfile's 10s HEALTHCHECK timeout on a cold

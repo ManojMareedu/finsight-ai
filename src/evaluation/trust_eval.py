@@ -255,11 +255,11 @@ def _cached(kind: str, key_parts: list, produce: Callable[[], str]) -> tuple[str
 
 def answer(question: str, contexts: list[str], settings: Settings) -> tuple[str, bool]:
     """The eval answer prompt through the production LLM client, cached."""
-    from src.evaluation.ragas_eval import _eval_answer
+    from src.evaluation.ragas_eval import _eval_answer, answer_model
 
     return _cached(
         "answers",
-        [settings.primary_model, settings.llm_temperature, question, contexts],
+        [answer_model(settings), settings.llm_temperature, question, contexts],
         lambda: _eval_answer(question, contexts, settings),
     )
 
@@ -939,9 +939,10 @@ def _composite(rec: dict) -> float:
 
 
 def run_trust_eval(judge_spec: Optional[str], settings: Settings, label: str) -> dict:
+    from src.evaluation.ragas_eval import answer_model
     from src.observability.tracer import current_trace, start_trace
 
-    assert_free(settings.primary_model)
+    assert_free(settings.eval_model)
     items = load_qual()
     started = datetime.datetime.now(datetime.timezone.utc)
     session_id = f"trust-eval-{label}-{started.strftime('%Y%m%dT%H%M%S')}"
@@ -1040,7 +1041,7 @@ def run_trust_eval(judge_spec: Optional[str], settings: Settings, label: str) ->
         "items": len(items),
         "companies": len({it["company"] for it in items}),
         "config": {
-            "answer_model": settings.primary_model,
+            "answer_model": answer_model(settings),
             "temperature": settings.llm_temperature,
             "judge": judge_spec,
             "embedding_model": EMBEDDING_MODEL,
