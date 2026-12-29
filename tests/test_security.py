@@ -22,24 +22,8 @@ INJECTION_SET = os.path.join(
 SEC = {"AAPL": ("Apple Inc.", "320193"), "TSLA": ("Tesla, Inc.", "1318605")}
 
 
-def _fake_cik(name: str):
-    n = name.lower().strip()
-    for ticker, (title, cik) in SEC.items():
-        if n in (ticker.lower(), title.lower()) or any(
-            w in title.lower().replace(",", "").split() for w in n.split() if len(w) > 3
-        ):
-            return cik
-    return None
-
-
 @pytest.fixture
-def sec(monkeypatch):
-    monkeypatch.setattr(research_module, "get_company_cik", _fake_cik)
-    monkeypatch.setattr(
-        research_module,
-        "get_company_title",
-        lambda cik: next(t for t, c in SEC.values() if c == cik),
-    )
+def sec(monkeypatch, sec_list):
     monkeypatch.setattr(research_module, "get_financials_from_edgar", lambda cik: {"cik": cik})
 
 

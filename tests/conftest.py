@@ -3,3 +3,39 @@ import os
 # EDGAR helpers refuse to build a request without SEC_USER_AGENT. Tests mock
 # every HTTP call, so any non-empty value will do; no address is ever sent.
 os.environ.setdefault("SEC_USER_AGENT", "FinSightAI-tests")
+
+import pytest  # noqa: E402
+
+# (ticker, registered title, CIK) copied from SEC's company_tickers.json on
+# 2026-12-29, in SEC's own order (roughly by size): the order matters, because a
+# first-match search is what used to turn "Coca-Cola" into a European bottler.
+SEC_LIST = (
+    ("GOOGL", "Alphabet Inc.", "1652044"),
+    ("AAPL", "Apple Inc.", "320193"),
+    ("TSLA", "Tesla, Inc.", "1318605"),
+    ("META", "Meta Platforms, Inc.", "1326801"),
+    ("BRK-B", "BERKSHIRE HATHAWAY INC", "1067983"),
+    ("JPM", "JPMORGAN CHASE & CO", "19617"),
+    ("JNJ", "JOHNSON & JOHNSON", "200406"),
+    ("TM", "TOYOTA MOTOR CORP/", "1094517"),
+    ("CCEP", "COCA-COLA EUROPACIFIC PARTNERS plc", "1650107"),
+    ("MS", "MORGAN STANLEY", "895421"),
+    ("KO", "COCA COLA CO", "21344"),
+    ("PG", "PROCTER & GAMBLE Co", "80424"),
+    ("PFE", "PFIZER INC", "78003"),
+    ("BAC", "BANK OF AMERICA CORP /DE/", "70858"),
+    ("F", "FORD MOTOR CO", "37996"),
+    ("COKE", "Coca-Cola Consolidated, Inc.", "317540"),
+    ("MCD", "MCDONALDS CORP", "63908"),
+    ("HP", "Helmerich & Payne, Inc.", "46765"),
+    ("HPQ", "HP INC", "47217"),
+    ("EL", "ESTEE LAUDER COMPANIES INC", "1001250"),
+)
+
+
+@pytest.fixture
+def sec_list(monkeypatch):
+    """Resolve companies against the list above instead of the network."""
+    import src.utils.data_fetchers as df
+
+    monkeypatch.setattr(df, "_get_edgar_tickers", lambda: SEC_LIST)

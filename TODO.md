@@ -195,6 +195,37 @@ non-blocking future work: P2-3 (deferred — architecture), P2-4 remainder, P2-5
   Chroma write-side unit (check-then-act re-ingest, stale tail chunks on a shorter
   newer filing) needs its own review pass.
 
+- [x] **P1-18 · Wrong company from a loose name match.** DONE 2026-12-29. With no
+  ticker, which is how the page always calls the API, "Ford Motor Company" was
+  analysed as Toyota and "Coca-Cola" as Coca-Cola Europacific Partners. Valid pairs
+  (Coca-Cola + KO) were refused, and Google + TSLA skipped the check. See WORKLOG.
+
+### Code review of PR 12 (2026-12-29): points still open
+
+Fixed on `reliability` as they are reached; each is checked off in place.
+
+- [ ] **P1-19 · Report cache is keyed by typed text, not by company.**
+- [ ] **P1-20 · Refused requests spend the shared daily budget.**
+- [ ] **P1-21 · Score gate baseline predates the XBRL-header fix.**
+- [ ] **P1-22 · Langfuse export blocks the request thread** (up to 15 s per call).
+- [ ] **P1-23 · A pinned model repeats the same bad JSON** (retry at temperature 0).
+- [ ] **P1-24 · Product evaluation leaves the pinned corpus.** `report_eval` looks up
+  Chroma by SEC title but the snapshot is stored under short names, so it ingests the
+  live 10-K over the pinned chunks. Affects evaluation results, not the demo.
+- [ ] **P1-25 · Trust-eval answers can be credited to the wrong model** when
+  `RAGAS_JUDGE_PROVIDER=ollama` (cache key uses the OpenRouter model name).
+- [ ] **P2-14 · `trust_eval run` does not check for missing filings** (`retrieval` does).
+- [ ] **P2-15 · `make trust-eval` runs no judge** when `judge_check.json` selected none,
+  then overwrites the latest result without judged scores.
+- [ ] **P2-16 · An old `.env` with `SEC_EDGAR_USER_AGENT` stops the app at startup**
+  (renamed setting, unknown keys are refused).
+- [ ] **P2-17 · Real names are refused by the input pattern:** accented letters, curly
+  apostrophes, "Yahoo!"; also an empty ticker string or a leading space.
+- [ ] **P2-18 · (low) The 4 KB body limit reads only `Content-Length`,** so a chunked
+  request passes it. The API is container-internal on the Space.
+- [ ] **P2-19 · (low) `X-Forwarded-For` is trusted with no proxy in front** (docker-compose
+  only), so a scripted visitor can choose its own rate-limit bucket.
+
 - [~] **P1-5b · Wire eval into an automated gate + self-contained fixture.**
   **PARTIAL 2026-12-10:** `eval.yml` now runs on every PR touching `src/`: trust-set
   integrity, committed-scores-vs-baseline gate, and a live re-ingest + retrieval

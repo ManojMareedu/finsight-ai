@@ -758,3 +758,25 @@ A fourth lead was not independently verified: docker-compose publishes the fail-
 - Rotate the OpenRouter key as a precaution. It was printed once in a local terminal log; it was never in git.
 - Re-ingest the Space's `/data/chroma` after deploy.
 - Finish verifying the one unvalidated audit item.
+
+## 2026-12-29 - Reliability phase
+
+PR 12 merged after its `eval` check passed. Its 10 December failure was the unset
+`SEC_USER_AGENT` repository variable: all 24 filings failed with that message.
+
+### Company resolution
+
+**Problem.** `get_company_cik` took the first SEC title sharing any one word with the
+name. Measured on SEC's live list: "Ford Motor Company" gave Toyota Motor, "Coca-Cola"
+gave Coca-Cola Europacific Partners, "JP Morgan" gave Morgan Stanley. The ticker check
+compared against that result, so it refused Coca-Cola + KO, Ford + F and JP Morgan + JPM,
+and it was skipped for a name SEC does not list, so Google + TSLA ran as Tesla.
+
+**Fix.** One function, `resolve_company`, decides the issuer. Names are compared by their
+identifying words, strictest rule first over the whole list. A ticker is accepted only if
+the name could mean that company, and refused otherwise. An unreadable SEC list is now its
+own error instead of "could not resolve Apple".
+
+**Known limit.** A private company whose name opens with a listed one ("Apple Records")
+still resolves to the listed one. The report shows SEC's registered name.
+

@@ -1,13 +1,7 @@
 import logging
 
 from src.graph.state import DueDiligenceState
-from src.utils.data_fetchers import (
-    CompanyNotResolvedError,
-    get_company_cik,
-    get_company_title,
-    get_financials_from_edgar,
-    resolve_ticker,
-)
+from src.utils.data_fetchers import get_financials_from_edgar, resolve_company
 
 logger = logging.getLogger(__name__)
 
@@ -42,34 +36,16 @@ def research_agent(state: DueDiligenceState) -> dict:
     pass, the web queries target the risks the previous pass surfaced (see
     _build_queries) instead of repeating the first pass verbatim.
     """
-    company = state["company_name"]
     provided_ticker = state.get("company_ticker", "")
     if provided_ticker is None:
         raise ValueError("Ticker must not be None")
-    ticker = resolve_ticker(company, provided_ticker)
 
-    # Fail closed: if the ticker heuristic can't confidently resolve the
-    # company, fall back to the authoritative SEC CIK lookup by full name.
-    # If that also fails, refuse to guess rather than analyze the wrong
-    # company (see CompanyNotResolvedError docstring).
-    cik = get_company_cik(ticker or company)
-    if not cik:
-        raise CompanyNotResolvedError(
-            f"Could not resolve '{company}' to a known ticker or SEC CIK."
-        )
-    # A caller-supplied ticker must name the same issuer as the company name.
-    # Otherwise one request could build a report from another company's EDGAR
-    # figures and have it cached, and served to everyone, under this name.
-    if provided_ticker.strip():
-        name_cik = get_company_cik(company)
-        if name_cik and name_cik != cik:
-            raise CompanyNotResolvedError(
-                f"Ticker '{provided_ticker.strip().upper()}' does not belong to '{company}'."
-            )
-    # From here on the company is the SEC's registered title, not the caller's
-    # text: every later prompt, Chroma label and lookup sees "Apple Inc.", never
-    # whatever else was typed around the name.
-    company = get_company_title(cik) or company
+    # Fail closed: resolve_company refuses rather than guess, and rejects a
+    # ticker that belongs to a different issuer than the name. From here on the
+    # company is the SEC's registered title, not the caller's text: every later
+    # prompt, Chroma label and lookup sees "Apple Inc.", never whatever else was
+    # typed around the name.
+    cik, company, ticker = resolve_company(state["company_name"], provided_ticker)
 
     logger.info(f"Research agent running for {company} (ticker: {ticker}, CIK: {cik})")
 
