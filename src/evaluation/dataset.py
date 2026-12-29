@@ -28,6 +28,7 @@ from typing import Any, Optional, cast
 
 import requests
 
+from src.utils.config import EMBEDDING_MODEL
 from src.utils.data_fetchers import (
     _clean_filing_text,
     _edgar_headers,
@@ -44,10 +45,6 @@ HERE = os.path.dirname(__file__)
 SNAPSHOT_PATH = os.path.join(HERE, "snapshot.json")
 GOLDEN_PATH = os.path.join(HERE, "golden_dataset.json")
 MANUAL_PATH = os.path.join(HERE, "manual_items.json")
-
-# Mirrors the default model in src/rag/embeddings.py. Recorded in every report
-# so a score can be tied to the embedding that produced it.
-EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
 # Same cap as production ingestion (src/rag/ingestion.py).
 MAX_FILING_CHARS = 150000

@@ -77,7 +77,7 @@ The second pattern is the abstention path. Synthesis checks for evidence *before
 | OpenRouter | LLM inference | Each model step has an ordered list of tested free models ([`docs/model-selection.md`](docs/model-selection.md)). An error, a timeout, an empty or cut-off answer or invalid JSON moves on to the next, within one shared time limit. Anything but a fixed `:free` model is refused at startup, so nothing can be billed. The report names the models that wrote it. |
 | SEC EDGAR API | Financial data + filings | Official US government source. No API key. Real filed figures, not scraped estimates. |
 | ChromaDB | Vector store | Persistent, zero-setup, production-sufficient. Stores and retrieves 10-K filing chunks by semantic similarity, with document ids keyed on CIK. |
-| all-MiniLM-L6-v2 | Embeddings | 80MB, CPU inference, no API cost. Baked into Docker image at build time for fast cold starts. |
+| all-MiniLM-L6-v2 | Embeddings | 80MB, CPU inference, no API cost. One fixed revision, baked into the Docker image; the container never downloads it. |
 | Pydantic v2 | Structured LLM output | Forces typed schemas on LLM responses. Any deviation raises a ValidationError and the next model is tried. |
 | FastAPI | REST API | Async, auto-generates OpenAPI docs, production grade. |
 | Streamlit | Frontend UI | Clean demo interface with agent progress display and PDF download. |

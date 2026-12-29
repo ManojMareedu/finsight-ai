@@ -193,9 +193,12 @@ Still live:
   2026-12-29 that took the demo down, because a loose indirect package had moved on. The image
   and CI therefore install `requirements.lock` (all packages) with `--no-deps`. Edit
   `requirements.txt`, then run `make lock` and commit both. Rollback steps: README, Deployment.
+- **The embedding model is fixed to one revision** (`EMBEDDING_REVISION` in `src/utils/config.py`)
+  and read only from the image (`HF_HOME=/opt/huggingface`, `HF_HUB_OFFLINE=1`). The Docker build
+  fails if `appuser` cannot load it offline. Changing it means rebuilding the image and every index.
 - **Direct dependencies are pinned exactly** (`requirements.txt`) and held on the
   LangChain 0.3 / RAGAS 0.2.6 line; 26 pip-audit advisories remain, all needing
-  major migrations and none reachable today (TODO P2-8). Dependabot opens weekly
+  major migrations and none reachable today (TODO P2-8, P2-21, P2-22). Dependabot opens weekly
   PRs, which stay red until `make lock` is run on them. Torch is the CPU-only build.
 - `.venv` mypy/black console-script shebangs are stale (built at an old
   space-containing path). Harmless: invoke via `.venv/bin/python -m <tool>`.

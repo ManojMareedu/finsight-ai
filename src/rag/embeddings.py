@@ -4,6 +4,8 @@ from typing import List
 from langchain.embeddings.base import Embeddings
 from sentence_transformers import SentenceTransformer
 
+from src.utils.config import EMBEDDING_MODEL, EMBEDDING_REVISION
+
 
 class LocalEmbeddings(Embeddings):
     """
@@ -11,8 +13,8 @@ class LocalEmbeddings(Embeddings):
     Runs fully local → no API cost.
     """
 
-    def __init__(self, model_name="sentence-transformers/all-MiniLM-L6-v2"):
-        self.model = SentenceTransformer(model_name)
+    def __init__(self):
+        self.model = SentenceTransformer(EMBEDDING_MODEL, revision=EMBEDDING_REVISION)
 
     def embed_documents(self, texts: List[str]) -> List[List[float]]:
         embeddings = self.model.encode(texts, batch_size=32, show_progress_bar=False)
