@@ -206,7 +206,8 @@ Fixed on `reliability` as they are reached; each is checked off in place.
 
 - [x] **P1-19 · Report cache is keyed by typed text, not by company.** DONE: keyed by CIK.
 - [x] **P1-20 · Refused requests spend the shared daily budget.** DONE: resolved first.
-- [ ] **P1-21 · Score gate baseline predates the XBRL-header fix.**
+- [x] **P1-21 · Score gate baseline predates the XBRL-header fix.** DONE: 0.72 in index,
+  0.48 in the top 8, and `evidence_in_index` is now gated.
 - [x] **P1-22 · Langfuse export blocks the request thread** (up to 15 s per call). DONE.
 - [x] **P1-23 · A pinned model repeats the same bad JSON** (retry at temperature 0).
   DONE: bad JSON now goes to a different model.

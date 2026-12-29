@@ -834,3 +834,16 @@ committed in `src/samples` cover that case.
   unresolved company or an INSUFFICIENT_DATA report does; crashes are reported beside it.
   Earlier `abstention_correctness` results may therefore be too high.
 
+### Score gate baseline
+
+The baseline was the run from before the XBRL-header fix, identical to `latest`, so the gate
+could not notice the fix being undone. Retrieval in both files is now the after-fix result
+from an index rebuilt from scratch: evidence in index 0.72, found in the top 8 0.48. Another
+build of the same corpus gave 0.50; the difference is one Tesla question out of 50, because
+the vector index is approximate. The lower one is the baseline.
+
+A top-8 baseline of 0.48 would still have let the undo through (0.44 is within the 0.05
+tolerance), so `evidence_in_index` is gated as well. Checked against the real before-fix run:
+the gate fails with "evidence_in_index: 0.5800 < baseline 0.7200 - 0.05". The judged scores
+in the file are still those of 2026-12-10 and are labelled so.
+

@@ -2,17 +2,20 @@
 
 2026-12-10T11:30:34.007974+00:00 · 50 questions · 24 companies · answer model `openrouter/free` (temperature 0.0) · judge `openrouter:nvidia/nemotron-3-ultra-550b-a55b:free` · embeddings `sentence-transformers/all-MiniLM-L6-v2` · retriever similarity, k=8, company filter
 
+- Measured, retrieval: 2026-12-29: after the XBRL-header fix, index rebuilt from scratch; the lower of two builds (the other gave hit@8 0.50, one question more)
+- Measured, everything else: 2026-12-10
+
 | Metric | Mean | 95% CI | Scored |
 |---|---|---|---|
 | faithfulness | 0.8135 | [0.71, 0.90] | 44/50 |
 | answer_relevancy | 0.7061 | [0.60, 0.80] | 44/50 |
 | context_precision | not scored | — | 39/50 |
 | context_recall | 0.4886 | [0.34, 0.62] | 44/50 |
-| evidence_in_index | 0.5800 | [0.44, 0.70] | 50/50 |
+| evidence_in_index | 0.7200 | [0.60, 0.84] | 50/50 |
 | evidence_hit@1 | 0.1400 | [0.06, 0.24] | 50/50 |
-| evidence_hit@3 | 0.3400 | [0.20, 0.46] | 50/50 |
-| evidence_hit@8 | 0.4400 | [0.32, 0.58] | 50/50 |
-| mrr | 0.2570 | [0.16, 0.35] | 50/50 |
+| evidence_hit@3 | 0.3800 | [0.24, 0.52] | 50/50 |
+| evidence_hit@8 | 0.4800 | [0.34, 0.62] | 50/50 |
+| mrr | 0.2625 | [0.17, 0.36] | 50/50 |
 | company_filter_integrity | 1.0000 | [1.00, 1.00] | 50/50 |
 | answer_rate | 0.8800 | [0.78, 0.96] | 50/50 |
 | abstention_rate | 0.1400 | [0.06, 0.24] | 50/50 |

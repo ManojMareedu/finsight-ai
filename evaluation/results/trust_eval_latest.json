@@ -14,13 +14,13 @@
   },
   "retrieval": {
     "evidence_in_index": {
-      "value": 0.58,
+      "value": 0.72,
       "scored": 50,
       "total": 50,
       "coverage": 1.0,
       "ci95": [
-        0.44,
-        0.7
+        0.6,
+        0.84
       ]
     },
     "evidence_hit@1": {
@@ -34,33 +34,33 @@
       ]
     },
     "evidence_hit@3": {
-      "value": 0.34,
+      "value": 0.38,
       "scored": 50,
       "total": 50,
       "coverage": 1.0,
       "ci95": [
-        0.2,
-        0.46
+        0.24,
+        0.52
       ]
     },
     "evidence_hit@8": {
-      "value": 0.44,
+      "value": 0.48,
       "scored": 50,
       "total": 50,
       "coverage": 1.0,
       "ci95": [
-        0.32,
-        0.58
+        0.34,
+        0.62
       ]
     },
     "mrr": {
-      "value": 0.257,
+      "value": 0.2625,
       "scored": 50,
       "total": 50,
       "coverage": 1.0,
       "ci95": [
-        0.1633,
-        0.3525
+        0.1697,
+        0.3607
       ]
     },
     "company_filter_integrity": {
@@ -1410,5 +1410,9 @@
       "composite": 0.3594,
       "failure_cause": "evidence never indexed (ingestion)"
     }
-  ]
+  ],
+  "measured": {
+    "retrieval": "2026-12-29: after the XBRL-header fix, index rebuilt from scratch; the lower of two builds (the other gave hit@8 0.50, one question more)",
+    "everything else": "2026-12-10"
+  }
 }

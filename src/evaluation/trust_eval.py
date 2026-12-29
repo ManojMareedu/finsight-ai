@@ -76,7 +76,9 @@ DEFAULT_GENERATOR = "meta/muse-ember-1.1:free"
 MIN_CALL_INTERVAL_S = 3.5
 
 RAGAS_METRICS = ("faithfulness", "answer_relevancy", "context_precision", "context_recall")
-RETRIEVAL_GATED = ("evidence_hit@8", "mrr")
+# evidence_in_index is the sharp one: undoing the XBRL-header fix moves hit@8 by
+# 0.04, inside the tolerance, but evidence_in_index by 0.14.
+RETRIEVAL_GATED = ("evidence_in_index", "evidence_hit@8", "mrr")
 GATED = RETRIEVAL_GATED + RAGAS_METRICS
 
 SECTION_TITLES = {
@@ -1142,6 +1144,8 @@ def render_markdown(r: dict) -> str:
         f"judge `{c['judge']}` · embeddings `{c['embedding_model']}` · retriever "
         f"{c['retriever']}",
         "",
+        *(f"- Measured, {k}: {v}" for k, v in r.get("measured", {}).items()),
+        "",
         "| Metric | Mean | 95% CI | Scored |",
         "|---|---|---|---|",
     ]
@@ -1272,6 +1276,20 @@ def compare_markdown(before: dict, after: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def with_retrieval(report: dict, measured: dict, date: str, why: str) -> dict:
+    """`report` with its retrieval scores replaced by a newer retrieval-only run.
+
+    Retrieval can be re-measured for free; the judged scores need ~650 requests. The
+    two then come from different days, so the result says which is which."""
+    return report | {
+        "retrieval": measured["retrieval"],
+        "measured": {
+            "retrieval": f"{date}: {why}",
+            "everything else": report["timestamp"][:10],
+        },
+    }
+
+
 def main() -> int:
     logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser(description="RAG trust evaluation over 10-K filings")
@@ -1290,6 +1308,9 @@ def main() -> int:
     g.add_argument("--current", default=LATEST_PATH)
     g.add_argument("--retrieval-only", action="store_true")
     g.add_argument("--accept", action="store_true", help="promote the latest run to baseline")
+    ar = sub.add_parser("accept-retrieval", help="put a retrieval run in latest and baseline")
+    ar.add_argument("--from", dest="source", default=RETRIEVAL_PATH)
+    ar.add_argument("--why", required=True)
     c = sub.add_parser("compare")
     c.add_argument("before")
     c.add_argument("after")
@@ -1313,6 +1334,14 @@ def main() -> int:
             print(f"REGRESSION {failure}")
         print("gate: " + ("FAILED" if failures else "OK"), json.dumps(tracked_metrics(current)))
         return 1 if failures else 0
+    if args.command == "accept-retrieval":
+        run = json.load(open(args.source))
+        today = datetime.date.today().isoformat()
+        merged = with_retrieval(json.load(open(LATEST_PATH)), run, today, args.why)
+        write_report(merged, LATEST_PATH)
+        shutil.copyfile(LATEST_PATH, BASELINE_PATH)
+        print(f"latest and baseline <- {json.dumps(tracked_metrics(merged))}")
+        return 0
     if args.command == "compare":
         print(compare_markdown(json.load(open(args.before)), json.load(open(args.after))))
         return 0

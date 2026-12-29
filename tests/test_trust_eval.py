@@ -1,6 +1,7 @@
 """Network-free tests for the RAG trust evaluation (src/evaluation/trust_eval.py)
 and the Langfuse generation recorded by llm_client.chat()."""
 
+import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -169,3 +170,28 @@ def test_exporter_is_a_no_op_without_keys(monkeypatch):
     exporter.add(tracer.start_trace("x"), 1, None)
     exporter.flush()
     post.assert_not_called()
+
+
+def test_the_gate_catches_the_header_fix_being_undone():
+    """The committed baseline against the real results from before the fix. The old
+    baseline was that same run, so undoing the fix would have passed."""
+    baseline = json.load(open(t.BASELINE_PATH))
+    before_fix = json.load(open("evaluation/results/trust_eval_before_fix.json"))
+    failures = t.gate(before_fix, baseline, t.RETRIEVAL_GATED)
+    assert any(f.startswith("evidence_in_index") for f in failures)
+    assert t.gate(baseline, baseline, t.GATED) == []
+
+
+def test_accepting_retrieval_keeps_the_judged_scores_and_says_when_each_was_measured():
+    full = {
+        "timestamp": "2026-12-10T00:00:00+00:00",
+        "retrieval": {"mrr": {"value": 0.1}},
+        "ragas": {"faithfulness": {"value": 0.8}},
+    }
+    merged = t.with_retrieval(full, {"retrieval": {"mrr": {"value": 0.3}}}, "2026-12-29", "why")
+    assert merged["retrieval"]["mrr"]["value"] == 0.3
+    assert merged["ragas"] == full["ragas"]
+    assert merged["measured"] == {
+        "retrieval": "2026-12-29: why",
+        "everything else": "2026-12-10",
+    }
