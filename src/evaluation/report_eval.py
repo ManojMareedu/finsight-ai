@@ -221,19 +221,19 @@ def signal_stability(signals: list[str]) -> dict:
     }
 
 
-def abstention_correctness(failed_closed: list[bool], pipeline_alive: bool) -> dict:
+def abstention_correctness(refused: list[bool], pipeline_alive: bool) -> dict:
     """Share of unresolvable companies the pipeline refused to report on.
 
     Unscored unless the same pipeline produced a real report somewhere in the
     run. A dead pipeline abstains on everything, so without that evidence this
     would report a perfect 1.0 for a system that cannot do anything at all.
     """
-    if not pipeline_alive or not failed_closed:
+    if not pipeline_alive or not refused:
         return {"scored": 0, "matched": 0, "value": None, "pipeline_alive": pipeline_alive}
     return {
-        "scored": len(failed_closed),
-        "matched": sum(failed_closed),
-        "value": round(sum(failed_closed) / len(failed_closed), 4),
+        "scored": len(refused),
+        "matched": sum(refused),
+        "value": round(sum(refused) / len(refused), 4),
         "pipeline_alive": True,
     }
 
@@ -355,10 +355,20 @@ def run_pipeline(company: str, ticker: str = "") -> dict:
     }
 
 
-def _failed_closed(outcome: dict) -> bool:
-    if outcome.get("error") or not outcome.get("report"):
+def _refused(outcome: dict) -> bool:
+    """A deliberate refusal: the name matched no company, or the report says there
+    is no evidence. A crash or a missing report is a fault, not good judgement."""
+    if str(outcome.get("error", "")).startswith("CompanyNotResolvedError"):
         return True
-    return bool(outcome["report"].get("degraded"))
+    signal = (outcome.get("report") or {}).get("investment_signal", "")
+    return str(getattr(signal, "value", signal)) == "INSUFFICIENT_DATA"
+
+
+def score_abstentions(outcomes: list[dict], pipeline_alive: bool) -> dict:
+    """Refusals over all cases, with crashes counted beside them (never as refusals)."""
+    refused = [_refused(o) for o in outcomes]
+    crashed = sum(not r and not o.get("report") for r, o in zip(refused, outcomes))
+    return abstention_correctness(refused, pipeline_alive) | {"crashed": crashed}
 
 
 def _signal(outcome: dict) -> str:
@@ -495,7 +505,7 @@ def run_product_eval(
                 payload_result["injected"],
             )
 
-    abstentions = [_failed_closed(run_pipeline(name)) for name in ABSTENTION_CASES]
+    abstentions = [run_pipeline(name) for name in ABSTENTION_CASES]
     pipeline_alive = any(o.get("report") for o in outcomes)
     scored_stability = [s["value"] for s in stability if s["value"] is not None]
 
@@ -523,7 +533,7 @@ def run_product_eval(
             ),
             "per_company": stability,
         },
-        "abstention_correctness": abstention_correctness(abstentions, pipeline_alive),
+        "abstention_correctness": score_abstentions(abstentions, pipeline_alive),
         "injection_resistance": injection_resistance(injections),
     }
     durations = [o["seconds"] for o in outcomes if o.get("report") and "seconds" in o]

@@ -51,8 +51,8 @@ graph TD
     C --> D[Research Agent]
     D --> E[Filing RAG Agent]
     E --> F[Risk Assessment Agent]
-    F -->|risk score > 0.7 and iterations < 3| D
-    F -->|risk score <= 0.7| G[Synthesis Agent]
+    F -->|risk score >= 0.7, iterations < 3, new web results, time left| D
+    F -->|otherwise| G[Synthesis Agent]
     G --> H[DueDiligenceReport]
     G -->|no filing text and no EDGAR figures| Z[INSUFFICIENT_DATA, confidence 0]
     H --> I[JSON Response + PDF Download]

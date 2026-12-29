@@ -41,23 +41,22 @@ class Settings(BaseSettings):
     # docs/model-selection.md. Anything that is not a fixed ":free" model is refused
     # at startup. Override with a JSON list, e.g. RISK_MODELS='["a/b:free"]'.
     risk_models: list[str] = [
-        "google/gemma-4-31b-it:free",
-        "z-ai/glm-5.3:free",
-        "google/gemma-4-26b-a4b-it:free",
+        "nvidia/nemotron-3.5-super-vl:free",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "nvidia/nemotron-3.5-lightning:free",
     ]
     synthesis_models: list[str] = [
-        "google/gemma-4-31b-it:free",
-        "z-ai/glm-5.3:free",
-        "google/gemma-4-26b-a4b-it:free",
+        "nvidia/nemotron-3.5-super-vl:free",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "nvidia/nemotron-3.5-lightning:free",
     ]
     # Optional: one model to try before both lists. Empty = just the lists.
     primary_model: str = ""
     # Evaluations use this one model with no fallback, so that every score belongs
     # to a known model.
-    eval_model: str = "google/gemma-4-31b-it:free"
-    # Hidden reasoning counts against this too; 2048 cut answers off before the
-    # first visible character.
-    llm_max_tokens: int = 8192
+    eval_model: str = "nvidia/nemotron-3.5-super-vl:free"
+    # A full report is about 1,500 tokens. 2048 cut some answers off.
+    llm_max_tokens: int = 4096
     # Wall-clock limits, in seconds: one model, one step's whole chain, one report.
     # The page gives up at 180, so a report must finish or fail before that.
     llm_attempt_timeout_s: float = 40.0

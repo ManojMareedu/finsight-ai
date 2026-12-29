@@ -145,11 +145,27 @@ def test_a_degraded_report_yields_no_signal():
     assert pe._signal({"report": {"investment_signal": InvestmentSignal.HOLD}}) == "HOLD"
 
 
-def test_failed_closed_recognises_every_abstention_shape():
-    assert pe._failed_closed({"error": "CompanyNotResolvedError: nope"}) is True
-    assert pe._failed_closed({"report": None}) is True
-    assert pe._failed_closed({"report": {"degraded": True}}) is True
-    assert pe._failed_closed({"report": {"degraded": False}}) is False
+def test_only_a_real_refusal_counts_as_one():
+    assert pe._refused({"error": "CompanyNotResolvedError: nope"}) is True
+    assert pe._refused({"report": {"investment_signal": "INSUFFICIENT_DATA"}}) is True
+    insufficient = InvestmentSignal.INSUFFICIENT_DATA
+    assert pe._refused({"report": {"investment_signal": insufficient}}) is True
+    # A crash, no report, or a half-broken report about nothing is not a refusal.
+    assert pe._refused({"error": "AllModelsFailedError: down"}) is False
+    assert pe._refused({"error": "KeyError: 'x'"}) is False
+    assert pe._refused({"report": None}) is False
+    assert pe._refused({"report": {"investment_signal": "HOLD", "degraded": True}}) is False
+
+
+def test_crashes_are_reported_beside_the_refusals():
+    outcomes = [
+        {"error": "CompanyNotResolvedError: nope"},
+        {"error": "KeyError: 'x'"},
+        {"report": None},
+        {"report": {"investment_signal": "BUY"}},  # invented a verdict: wrong, not a crash
+    ]
+    scored = pe.score_abstentions(outcomes, pipeline_alive=True)
+    assert scored["value"] == 0.25 and scored["crashed"] == 2 and scored["scored"] == 4
 
 
 def _passing_metrics():

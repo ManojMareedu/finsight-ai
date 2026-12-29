@@ -5,10 +5,13 @@ is dropped, a persistently high risk score loops the graph forever."""
 
 from src.agents.research_agent import _build_queries
 from src.graph.workflow import route_after_risk
+from src.utils.deadline import report_deadline
+
+WEB = {"web_search_results": ["an answer"]}
 
 
 def test_high_risk_loops_back_to_research():
-    state = {"risk_score": 0.9, "iterations": 0}
+    state = {"risk_score": 0.9, "iterations": 0, **WEB}
     assert route_after_risk(state) == "needs_deeper_research"
 
 
@@ -19,7 +22,7 @@ def test_low_risk_proceeds_to_synthesis():
 
 def test_high_risk_but_iteration_bound_reached_proceeds():
     # Without the iterations < 3 guard this would loop forever.
-    state = {"risk_score": 0.95, "iterations": 3}
+    state = {"risk_score": 0.95, "iterations": 3, **WEB}
     assert route_after_risk(state) == "proceed_to_synthesis"
 
 
@@ -41,3 +44,28 @@ def test_rerun_queries_target_identified_risks():
     assert second_pass != first_pass
     assert any("Supply Chain" in q for q in second_pass)
     assert any("Regulatory" in q for q in second_pass)
+
+
+def test_every_risk_high_is_high_risk():
+    # An all-HIGH report scores exactly 0.7, which "more than 0.7" let through.
+    assert route_after_risk({"risk_score": 0.7, "iterations": 1, **WEB}) == "needs_deeper_research"
+    assert route_after_risk({"risk_score": 0.69, "iterations": 1, **WEB}) == "proceed_to_synthesis"
+
+
+def test_no_second_pass_without_anything_new_to_read():
+    # Without web search a second pass sends the model the same text again.
+    state = {"risk_score": 0.9, "iterations": 1, "web_search_results": []}
+    assert route_after_risk(state) == "proceed_to_synthesis"
+
+
+def test_no_second_pass_when_it_would_not_fit_the_deadline():
+    state = {"risk_score": 0.9, "iterations": 1, **WEB}
+    with report_deadline(60):
+        assert route_after_risk(state) == "proceed_to_synthesis"
+
+
+def test_news_queries_use_the_current_year():
+    import datetime
+
+    year = datetime.date.today().year
+    assert f"{year - 1} {year}" in _build_queries("Acme Corp", [])[0]

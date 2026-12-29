@@ -34,7 +34,7 @@ Streamlit UI.
 
 ```
 POST /analyze  ──►  LangGraph workflow (src/graph/workflow.py)
-                     research ──► filing ──► risk ──┬─(score>0.7 & iters<3)─► research (loop, max 3)
+                     research ──► filing ──► risk ──┬─(score>=0.7 & iters<3 & web results & time)─► research (loop, max 3)
                                                     └─(else)────────────────► synthesis ──► END
 ```
 

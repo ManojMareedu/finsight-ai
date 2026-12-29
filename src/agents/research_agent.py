@@ -1,3 +1,4 @@
+import datetime
 import logging
 
 from src.graph.state import DueDiligenceState
@@ -19,8 +20,9 @@ def _build_queries(company: str, identified_risks: list) -> list:
     categories = [r.get("category") for r in identified_risks if r.get("category")]
     if categories:
         return [f"{company} {category} risk recent developments" for category in categories[:3]]
+    year = datetime.date.today().year
     return [
-        f"{company} stock news earnings 2024 2025",
+        f"{company} stock news earnings {year - 1} {year}",
         f"{company} financial results revenue growth",
         f"{company} risks challenges competitive threats",
     ]

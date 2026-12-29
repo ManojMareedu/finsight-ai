@@ -143,6 +143,10 @@ def _ask(model: str, messages: list, limit: float, generation: Any) -> tuple[str
             messages=messages,
             max_tokens=settings.llm_max_tokens,
             temperature=settings.llm_temperature,
+            # Hidden reasoning made the same free models 4 to 10 times slower with
+            # no gain here (docs/model-selection.md). A model that insists on it
+            # answers 400 and the chain moves on.
+            extra_body={"reasoning": {"enabled": False}},
         ),
         limit,
     )

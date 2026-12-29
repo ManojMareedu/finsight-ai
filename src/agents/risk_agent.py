@@ -87,7 +87,7 @@ def risk_agent(state: DueDiligenceState) -> dict:
     Agent 3: Risk Assessment.
 
     Reads retrieved filing context and web research, identifies risk factors,
-    and calculates a risk score. Score > 0.7 triggers a deeper research loop
+    and calculates a risk score. A score of 0.7 or more triggers a deeper research loop
     via the conditional edge in workflow.py.
     """
     company = state["company_name"]

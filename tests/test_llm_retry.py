@@ -227,3 +227,15 @@ def test_a_slow_trace_export_does_not_delay_the_answer(provider, monkeypatch):
     llm.chat(MESSAGES)
     assert time.monotonic() - started < 1
     release.set()
+
+
+def test_hidden_reasoning_is_switched_off(provider, monkeypatch):
+    """Measured 2026-12-29: the same models answered in 6-14 s without it and took
+    44 s to over 60 s with it, for the same share of real quotes."""
+    provider({"t/a:free": GOOD})
+    completions = llm.get_llm_client().chat.completions
+    sent = {}
+    original = completions.create
+    completions.create = lambda **kw: sent.update(kw) or original(**kw)
+    llm.chat(MESSAGES)
+    assert sent["extra_body"] == {"reasoning": {"enabled": False}}

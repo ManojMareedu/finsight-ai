@@ -822,3 +822,15 @@ Degraded reports are no longer cached: one failed risk step used to stick until 
 The Space reports no persistent storage, so `/data` is wiped at each restart there; samples
 committed in `src/samples` cover that case.
 
+### Small fixes
+
+- **Risk threshold is now "0.7 or more".** Every risk HIGH scores exactly 0.7, which is the
+  case the deeper pass exists for, yet the old rule needed at least one CRITICAL. Because this
+  makes a second pass more common, it now runs only when web search returned something (the
+  filing text is the same on every pass) and when it fits the deadline. The threshold and the
+  pass limit are read from settings; both existed there unused.
+- **News queries use last year and this year** instead of the fixed "2024 2025".
+- **A crash no longer counts as a correct refusal** in the product evaluation. Only an
+  unresolved company or an INSUFFICIENT_DATA report does; crashes are reported beside it.
+  Earlier `abstention_correctness` results may therefore be too high.
+
