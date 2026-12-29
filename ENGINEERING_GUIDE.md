@@ -154,7 +154,7 @@ A change is **Done** only when all of the following hold:
 - [ ] CI is expected to pass (the same gates run there).
 - [ ] If retrieval/eval behavior changed: rerun `make benchmark` and confirm the
       objective metrics did not regress (revert changes that don't measurably help).
-- [ ] If the Dockerfile/deps/entrypoint changed: `docker build` succeeds and the
+- [ ] If the Dockerfile/deps/entrypoint changed: `docker build --no-cache` succeeds and the
       container serves `/health` (verified for v1.0.0 — see WORKLOG 2026-07-15).
 
 ## 6. Known landmines (see TODO.md for full backlog)
@@ -189,10 +189,14 @@ Still live:
   delete the store (or the company's chunks) to re-ingest. The local
   `data/chroma` was rebuilt on 2026-12-10 (0 junk chunks); the Space's
   `/data/chroma` still needs it after deploy (TODO P2-7).
-- **Dependencies are pinned exactly** (`requirements.txt`) and held on the
+- **Changing a Space setting can rebuild the image from scratch**, not just restart it. On
+  2026-12-29 that took the demo down, because a loose indirect package had moved on. The image
+  and CI therefore install `requirements.lock` (all packages) with `--no-deps`. Edit
+  `requirements.txt`, then run `make lock` and commit both. Rollback steps: README, Deployment.
+- **Direct dependencies are pinned exactly** (`requirements.txt`) and held on the
   LangChain 0.3 / RAGAS 0.2.6 line; 26 pip-audit advisories remain, all needing
   major migrations and none reachable today (TODO P2-8). Dependabot opens weekly
-  PRs. The image installs CPU-only torch first (no GPU on the Space).
+  PRs, which stay red until `make lock` is run on them. Torch is the CPU-only build.
 - `.venv` mypy/black console-script shebangs are stale (built at an old
   space-containing path). Harmless: invoke via `.venv/bin/python -m <tool>`.
 - The two ChromaDB access patterns are not yet unified (TODO P2-3, deferred).

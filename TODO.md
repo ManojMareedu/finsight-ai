@@ -8,7 +8,7 @@ Legend: **P0** = broken / blocking · **P1** = correctness, debt, must-do-soon �
 **P2** = hygiene, enhancements, roadmap.
 
 Last reviewed: **2026-12-29**. Phase 1 (a demo that reliably finishes a report) is merged in
-PR 25 and not deployed yet.
+PR 25 and has been live since 2026-12-29.
 
 ## Next: Phase 2, better retrieval, honestly measured (branch `retrieval`)
 
@@ -166,8 +166,8 @@ companies, new features (P2-5) and a page redesign.
   over `requests` (Langfuse Cloud removed the SDK's APIs on 2026-11-16). Drop the
   pin with a verified `docker build` (Docker was not running on 2026-12-10).
 
-- [ ] **P2-7 · Re-ingest existing Chroma stores.** Local store rebuilt 2026-12-10. The Space has
-  no permanent storage, so its store is empty after the next deploy; tick off then. Stores built before the
+- [x] **P2-7 · Re-ingest existing Chroma stores.** DONE: local store rebuilt 2026-12-10; the
+  Space has no permanent storage, so its store started empty at the deploy of 2026-12-29. Stores built before the
   XBRL-header fix keep junk chunks (filing_agent only ingests a company once).
   Delete `data/chroma` (or `/data/chroma` on the Space) after deploying the fix.
 
@@ -235,6 +235,8 @@ Fixed ones are checked off in place.
   2026-12-29. A judged `trust_eval` run is blocked until a judge is chosen with `judge-check`.
 - [ ] **P2-20 · An overrun model call is abandoned, not cancelled.** Its thread lives until
   the provider closes the connection. Stream and close it if threads ever pile up.
+- [x] **P1-28 · A rebuild could pick up new, incompatible packages.** DONE 2026-12-29: every
+  package is fixed in `requirements.lock`. It took the demo down that day. See WORKLOG.
 - [ ] **P2-14 · `trust_eval run` does not check for missing filings** (`retrieval` does).
 - [ ] **P2-15 · `make trust-eval` runs no judge** when `judge_check.json` selected none,
   then overwrites the latest result without judged scores.

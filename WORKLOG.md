@@ -920,3 +920,51 @@ finished in 35 s. Provider that never finishes: labelled sample after 133 s.
 PR 25 was merged into `main` (`5b9fe98`). CI, including the Docker build on GitHub, and the
 Evaluation run passed on `main`. Not deployed yet. `TODO.md` now opens with the Phase 2 list.
 
+
+## 2026-12-29 - Deployed, and every package version fixed
+
+**The deploy.** `main` (`5b9fe98`) is live on the Hugging Face Space, sent with a normal push.
+The build that is running was queued at 16:15 UTC and the page was up at 16:18, about three
+minutes later.
+
+**What went wrong.** The demo was down for a while that day. Changing a setting on the Space
+made Hugging Face build the image again from nothing, not just restart it. The version on the
+Space then was the old `c11aa08`. It did not fix the version of pyarrow, a package that another
+package brings in. A fresh build therefore took the newest pyarrow, which refuses to work with
+the NumPy version we use, and the build failed. Checked again afterwards: today `c11aa08` gets
+pyarrow 27.0.0 and stops with "pyarrow requires NumPy 2.0 or newer, found 1.26.4". So going
+back to `c11aa08` was never a safe way out.
+
+**The public demo.** Times are from the Space's own log.
+
+| Company | Time | Models | Result |
+|---|---|---|---|
+| Apple | about 23 s | nvidia/nemotron-3.5-super-vl:free for both steps | complete, BUY |
+| Pfizer | about 30 s | the same | complete, HOLD |
+| Coca-Cola | 29 s | the same | complete, HOLD |
+
+None was degraded and none was a saved sample. Asking for Apple or Pfizer again takes 0.1 s,
+because the finished report is kept until the Space restarts.
+
+**Sleep.** The Space sleeps after 48 hours without visitors. The app needs 18 seconds to start.
+Hugging Face's own part of waking up was not measured, because that needs a sleeping Space.
+
+**The fix.** `requirements.lock` names all 177 packages at exact versions for the Space's
+processor (x86-64): what FinSight asks for and everything those packages bring in. The image and
+CI install only that file, `pip check` fails the build if something does not fit, and the base
+image is fixed too. `tests/test_dependencies.py` fails if `requirements.txt` changes without
+`make lock`.
+
+**Proof, on an x86-64 image built with an empty cache** (on a Mac, so emulated):
+
+- The build passed, and the installed packages are exactly the ones in the lock.
+- All 305 tests passed inside the image.
+- One Apple report through the page in the container: 27 s, complete, same free model.
+- An earlier container of this work did not start within the 120 seconds that `start.sh`
+  allows. This one was ready after 38 seconds. The emulated processor on a busy Mac is the likely
+  reason, not proven. On the Space the same step took 16 seconds.
+
+**Going back to an older version.** The steps in the README now say: only go back to a version
+that has `requirements.lock`, prove that it still builds, then push its files as a new commit,
+never forced. The commit step was tried without pushing. The version live now has no lock, so
+there is no safe version to go back to until this change is deployed.
