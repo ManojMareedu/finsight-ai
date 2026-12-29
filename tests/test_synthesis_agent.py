@@ -115,7 +115,7 @@ def test_no_evidence_abstains_instead_of_reporting(monkeypatch):
 def test_risk_citations_reach_the_synthesis_prompt(monkeypatch):
     prompts = []
 
-    def _capture(messages, schema):
+    def _capture(messages, schema, **kwargs):
         prompts.append(messages[0]["content"])
         return _report(key_metrics={})
 

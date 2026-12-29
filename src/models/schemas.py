@@ -4,6 +4,7 @@ from enum import Enum
 from typing import Optional
 
 from pydantic import BaseModel, Field, field_validator
+from pydantic.json_schema import SkipJsonSchema
 
 
 class RiskLevel(str, Enum):
@@ -56,6 +57,11 @@ class DueDiligenceReport(BaseModel):
         description="Set in code, not by the model: True if an agent fell back to "
         "placeholder data instead of real analysis.",
     )
+    # Set in code. Left out of the JSON schema because that schema is the prompt:
+    # a model asked for its own name would make one up.
+    risk_model: SkipJsonSchema[str] = ""
+    synthesis_model: SkipJsonSchema[str] = ""
+    generated_on: SkipJsonSchema[str] = ""  # UTC date the report was written
     disclaimer: str = Field(
         default=(
             "This report is AI-generated based on the most recent SEC 10-K filing available. "
@@ -95,4 +101,13 @@ class AnalyzeResponse(BaseModel):
     company: str
     report: DueDiligenceReport
     pdf_base64: Optional[str] = None
+    # Set when no model could write a report and an old one is shown instead: the
+    # date it was written. The report may then be about a different company.
+    saved_sample_from: Optional[str] = None
+    sample_is_same_company: bool = True
     processing_time_seconds: float
+
+
+def saved_sample_label(written_on: str) -> str:
+    """The one wording for an old report, on the page and in the PDF."""
+    return f"Saved sample from {written_on or 'an unknown date'}, not live"

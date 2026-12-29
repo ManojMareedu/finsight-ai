@@ -809,3 +809,16 @@ at startup and daily, and can only remove models. Evaluations use `EVAL_MODEL` a
 Langfuse export moved off the request thread. The test suite had also been sending spans to
 the real Langfuse project through a developer's `.env`; tests now blank those keys.
 
+### Report deadline, model names and saved reports
+
+A report has 150 s; ten seconds later the API stops waiting for anything still stuck and
+answers, well before the page's 180 s. Every report names the models that wrote its risk
+factors and text, on the page and in the PDF. Those fields are set in code and hidden from
+the prompt. Finished reports are written to `REPORTS_DIR` and reused after a restart while
+the 10-K is unchanged. If every model fails, the page shows the newest saved report under
+"Saved sample from [date], not live", naming the company if it is not the one asked for.
+Degraded reports are no longer cached: one failed risk step used to stick until the next 10-K.
+
+The Space reports no persistent storage, so `/data` is wiped at each restart there; samples
+committed in `src/samples` cover that case.
+

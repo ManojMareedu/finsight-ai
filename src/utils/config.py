@@ -74,6 +74,7 @@ class Settings(BaseSettings):
 
     # Storage
     chroma_persist_dir: str = "./data/chroma"
+    reports_dir: str = "./data/reports"
 
     # SEC EDGAR requires a User-Agent naming the requester and a real contact
     # (https://www.sec.gov/os/webmaster-faq#developers), and answers 403 to

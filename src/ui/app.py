@@ -10,6 +10,8 @@ from datetime import datetime
 import requests
 import streamlit as st
 
+from src.models.schemas import saved_sample_label
+
 st.set_page_config(
     page_title="FinSight AI",
     page_icon="📊",
@@ -20,6 +22,9 @@ st.set_page_config(
 # When deployed on HuggingFace the API runs on the same container
 # so we check for an env var first, then fall back to localhost
 API_URL = os.getenv("API_URL", "http://localhost:8000")
+# Longer than the API's own limit for a report (report_deadline_s), so the visitor
+# gets the API's answer, not this timeout.
+REQUEST_TIMEOUT_S = 180
 
 
 def _visitor_key() -> str:
@@ -53,8 +58,14 @@ SIGNAL_COLORS = {
 }
 
 
-def render_report(report: dict) -> None:
+def render_report(report: dict, saved_from: str | None = None, asked_for: str = "") -> None:
     """Render the DueDiligenceReport dict into Streamlit components."""
+
+    if saved_from is not None:
+        text = f"**{saved_sample_label(saved_from)}.** No AI model could write a report just now."
+        if asked_for:
+            text += f" This is {report.get('company_name', 'another company')}, not {asked_for}."
+        st.error(text)
 
     # --- Top metrics row ---
     col1, col2, col3 = st.columns(3)
@@ -138,6 +149,13 @@ def render_report(report: dict) -> None:
             for src in sources:
                 st.write(f"- {src}")
 
+    # --- Which models wrote it ---
+    if report.get("synthesis_model"):
+        st.caption(
+            f"Risk factors by {report.get('risk_model') or 'no model'}. "
+            f"Report by {report['synthesis_model']}."
+        )
+
     # --- Disclaimer ---
     disclaimer = report.get("disclaimer", "")
     if disclaimer:
@@ -204,7 +222,7 @@ def main() -> None:
                 # Every visitor reaches the API from this server, so the API
                 # rate-limits on this key instead of on the shared loopback IP.
                 headers={"x-finsight-visitor": _visitor_key()},
-                timeout=180,  # 3 min — free LLMs can be slow
+                timeout=REQUEST_TIMEOUT_S,
             )
             resp.raise_for_status()
             data = resp.json()
@@ -244,7 +262,9 @@ def main() -> None:
         return
 
     # Render the report
-    render_report(report)
+    saved_from = data.get("saved_sample_from")
+    other = saved_from is not None and not data.get("sample_is_same_company")
+    render_report(report, saved_from=saved_from, asked_for=company.strip() if other else "")
 
     st.divider()
 

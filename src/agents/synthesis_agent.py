@@ -203,10 +203,15 @@ def synthesis_agent(state: DueDiligenceState) -> dict:
 
     logger.info(f"Generating final report for {company} (data as of {data_as_of})")
 
+    used: list[str] = []
     report: DueDiligenceReport = structured_chat(
         messages=[{"role": "user", "content": prompt}],
         schema=DueDiligenceReport,
+        used=used,
     )
+    report.risk_model = state.get("risk_model", "")
+    report.synthesis_model = used[-1] if used else ""
+    report.generated_on = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
 
     # Safety net: if the LLM ignored the date instruction, set it explicitly
     if report.report_date != data_as_of and data_as_of != "date unknown":

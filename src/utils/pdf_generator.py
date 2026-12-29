@@ -7,10 +7,10 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from src.models.schemas import DueDiligenceReport, InvestmentSignal
+from src.models.schemas import DueDiligenceReport, InvestmentSignal, saved_sample_label
 
 
-def generate_pdf(report: DueDiligenceReport) -> bytes:
+def generate_pdf(report: DueDiligenceReport, saved_from: str | None = None) -> bytes:
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
         buffer,
@@ -27,6 +27,9 @@ def generate_pdf(report: DueDiligenceReport) -> bytes:
     title_style = ParagraphStyle("Title", parent=styles["Title"], fontSize=18, spaceAfter=6)
     story.append(Paragraph(f"FinSight AI: {_esc(report.company_name)}", title_style))
     story.append(Paragraph(f"Report Date: {_esc(report.report_date)}", styles["Normal"]))
+    if saved_from is not None:
+        label = _esc(saved_sample_label(saved_from))
+        story.append(Paragraph(f'<font color="red"><b>{label}</b></font>', styles["Normal"]))
     story.append(Spacer(1, 8 * mm))
 
     # Signal + Confidence
@@ -119,6 +122,14 @@ def generate_pdf(report: DueDiligenceReport) -> bytes:
 
     # Disclaimer
     story.append(Spacer(1, 8 * mm))
+    if report.synthesis_model:
+        story.append(
+            Paragraph(
+                f"Risk factors by: {_esc(report.risk_model or 'no model')}<br/>"
+                f"Report by: {_esc(report.synthesis_model)}",
+                styles["Normal"],
+            )
+        )
     disclaimer_style = ParagraphStyle(
         "Disclaimer", parent=styles["Normal"], fontSize=8, textColor=colors.grey
     )

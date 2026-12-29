@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from src.graph.workflow import build_workflow
 from src.models.schemas import AnalyzeRequest, AnalyzeResponse
+from src.utils import report_store
 from src.utils.config import get_settings
 from src.utils.data_fetchers import (
     CompanyLookupUnavailableError,
@@ -19,6 +20,8 @@ from src.utils.data_fetchers import (
     get_latest_10k_date,
     resolve_company,
 )
+from src.utils.deadline import report_deadline
+from src.utils.llm_client import AllModelsFailedError
 from src.utils.pdf_generator import generate_pdf
 
 logger = logging.getLogger(__name__)
@@ -106,9 +109,8 @@ def _check_rate_limit(request: Request) -> None:
 
 
 # --- Per-company response cache --------------------------------------------
-# A plain dict, single process, lost on restart, per-replica — the same ceiling
-# as the rate limiter above, and acceptable for the same reason. A shared store
-# is what this needs to survive a restart or be shared across replicas.
+# A plain dict per process, backed by one file per company on disk
+# (src/utils/report_store.py) so a restart does not throw finished reports away.
 #
 # TTL is not wall-clock: a 10-K is filed annually, so a clock-based expiry is
 # either wrong (too short, recomputes an unchanged report) or wrong the other
@@ -126,7 +128,10 @@ _report_cache: dict[str, tuple[str, dict]] = {}
 def _cached_report(cik: str) -> dict | None:
     cached = _report_cache.get(cik)
     if cached is None:
-        return None
+        saved = report_store.load(cik)
+        if saved is None:
+            return None
+        cached = (saved.get("report_date", ""), saved)
     cached_date, report = cached
     try:
         latest_date = get_latest_10k_date(cik)
@@ -135,12 +140,18 @@ def _cached_report(cik: str) -> dict | None:
         return None
     if latest_date and latest_date != cached_date:
         logger.info(f"New 10-K filed for CIK {cik} ({cached_date} -> {latest_date}), cache stale")
-        del _report_cache[cik]
+        _report_cache.pop(cik, None)
         return None
+    _report_cache[cik] = cached
     return report
 
 
 def _store_report(cik: str, report: dict) -> None:
+    # A degraded report is shown once, not kept: the next visitor deserves a new
+    # try instead of the same half-empty page until the next 10-K.
+    if report.get("degraded"):
+        return
+    report_store.save(cik, report)
     if len(_report_cache) >= _MAX_CACHE_ENTRIES:
         _report_cache.pop(next(iter(_report_cache)))  # evict oldest inserted
     _report_cache[cik] = (report.get("report_date", ""), report)
@@ -184,28 +195,51 @@ def _run_pipeline(company: str, ticker: str):
         return cached
     _spend_daily_budget()
 
-    result = workflow.invoke(
-        {
-            "company_name": company,
-            "company_ticker": ticker,
-            "iterations": 0,
-            "research_complete": False,
-            "error_messages": [],
-            "web_search_results": [],
-            "news_articles": [],
-            "financial_metrics": {},
-            "filing_chunks": [],
-            "retrieved_context": [],
-            "identified_risks": [],
-            "risk_score": 0.0,
-            "degraded": False,
-            "final_report": None,
-        }
-    )
+    state = {
+        "company_name": company,
+        "company_ticker": ticker,
+        "iterations": 0,
+        "research_complete": False,
+        "error_messages": [],
+        "web_search_results": [],
+        "news_articles": [],
+        "financial_metrics": {},
+        "filing_chunks": [],
+        "retrieved_context": [],
+        "identified_risks": [],
+        "risk_score": 0.0,
+        "degraded": False,
+        "final_report": None,
+    }
+    with report_deadline(get_settings().report_deadline_s):
+        result = workflow.invoke(state)
     report = result.get("final_report")
     if report:
         _store_report(cik, report)
     return report
+
+
+# Extra seconds after report_deadline_s before a run is given up on from outside.
+# The deadline stops model calls and retries; this stops anything else that hangs.
+GRACE_S = 10.0
+
+
+class ReportTimeoutError(Exception):
+    pass
+
+
+async def _run_within_limit(company: str, ticker: str):
+    """_run_pipeline, or ReportTimeoutError: always over before the page gives up.
+    The worker thread cannot be killed; if it finishes late its report is cached."""
+    limit = get_settings().report_deadline_s + GRACE_S
+    try:
+        return await asyncio.wait_for(
+            asyncio.to_thread(_run_pipeline, company, ticker), timeout=limit
+        )
+    except asyncio.TimeoutError:
+        raise ReportTimeoutError(
+            "The report took too long and was stopped. Please try again in a few minutes."
+        ) from None
 
 
 # --- Background jobs --------------------------------------------------------
@@ -237,7 +271,7 @@ def _sweep_jobs(now: float) -> None:
 
 async def _run_job(job_id: str, company: str, ticker: str) -> None:
     try:
-        report = await asyncio.to_thread(_run_pipeline, company, ticker)
+        report = await _run_within_limit(company, ticker)
         if not report:
             _jobs[job_id]["status"] = "error"
             _jobs[job_id]["error"] = "Workflow completed but no report was generated."
@@ -263,7 +297,7 @@ async def analyze(request: AnalyzeRequest):
     Run the full multi-agent due diligence pipeline for a company.
     Set include_pdf=true to receive a base64-encoded PDF in the response.
 
-    This blocks until the pipeline finishes (45-135s) — same contract as
+    This blocks until the pipeline finishes (at most about 160s) — same contract as
     before. The blocking work now runs in a worker thread (asyncio.to_thread)
     so it no longer holds up the event loop for other requests; a client that
     can't wait that long should use POST /analyze/jobs instead.
@@ -276,8 +310,29 @@ async def analyze(request: AnalyzeRequest):
 
     logger.info(f"Starting analysis for: {company}")
 
+    ticker = request.company_ticker or ""
+    saved_from: str | None = None
+    same_company = True
     try:
-        report = await asyncio.to_thread(_run_pipeline, company, request.company_ticker or "")
+        report = await _run_within_limit(company, ticker)
+    except (AllModelsFailedError, ReportTimeoutError) as e:
+        logger.error(f"No live report for {company}: {e}")
+        cik = resolve_company(company, ticker).cik
+        report = report_store.sample_for(cik)
+        if report is None:
+            timed_out = isinstance(e, ReportTimeoutError)
+            raise HTTPException(
+                status_code=504 if timed_out else 503,
+                detail=(
+                    str(e)
+                    if timed_out
+                    else "None of the free models could write a report just now. "
+                    "Please try again in a few minutes."
+                ),
+                headers={"Retry-After": "300"},
+            )
+        saved_from = report.get("generated_on", "")
+        same_company = report["company_name"] == resolve_company(company, ticker).title
     except CompanyNotResolvedError as e:
         logger.warning(f"Company resolution failed for {company}: {e}")
         raise HTTPException(status_code=422, detail=str(e))
@@ -304,7 +359,7 @@ async def analyze(request: AnalyzeRequest):
             from src.models.schemas import DueDiligenceReport
 
             report_obj = DueDiligenceReport(**report)
-            pdf_bytes = generate_pdf(report_obj)
+            pdf_bytes = generate_pdf(report_obj, saved_from=saved_from)
             pdf_b64 = base64.b64encode(pdf_bytes).decode("utf-8")
             logger.info(f"PDF generated for {company}: {len(pdf_bytes):,} bytes")
         except Exception as e:
@@ -315,6 +370,8 @@ async def analyze(request: AnalyzeRequest):
         company=report.get("company_name") or company,
         report=report,
         pdf_base64=pdf_b64,
+        saved_sample_from=saved_from,
+        sample_is_same_company=same_company,
         processing_time_seconds=round(time.time() - start, 2),
     )
 

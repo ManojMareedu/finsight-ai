@@ -112,10 +112,10 @@ def risk_agent(state: DueDiligenceState) -> dict:
     logger.info(f"Running risk analysis for {company}")
 
     risks: list[dict] = []
+    used: list[str] = []
     try:
-        risks = _parse_risks(
-            chat([{"role": "user", "content": prompt}], step="risk", validate=_parse_risks)
-        )
+        messages = [{"role": "user", "content": prompt}]
+        risks = _parse_risks(chat(messages, step="risk", validate=_parse_risks, used=used))
     except Exception as e:
         logger.warning(f"Risk step got no usable answer for {company}: {e}")
 
@@ -168,5 +168,6 @@ def risk_agent(state: DueDiligenceState) -> dict:
     return {
         "identified_risks": risks,
         "risk_score": risk_score,
+        "risk_model": used[-1] if used else "",
         "degraded": degraded,
     }

@@ -42,3 +42,11 @@ def sec_list(monkeypatch):
     import src.utils.data_fetchers as df
 
     monkeypatch.setattr(df, "_get_edgar_tickers", lambda: SEC_LIST)
+
+
+@pytest.fixture(autouse=True)
+def _no_saved_reports(monkeypatch, tmp_path):
+    """Tests must neither read nor write the developer's data/reports."""
+    import src.utils.report_store as store
+
+    monkeypatch.setattr(store, "_path", lambda cik: str(tmp_path / "saved" / f"{int(cik)}.json"))

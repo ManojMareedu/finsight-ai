@@ -19,6 +19,7 @@ class DueDiligenceState(TypedDict):
     # Risk agent outputs
     identified_risks: List[dict]
     risk_score: float
+    risk_model: str  # the model that wrote identified_risks
     degraded: bool  # True if any agent fell back instead of failing loudly
 
     # Synthesis output

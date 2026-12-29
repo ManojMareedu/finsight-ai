@@ -145,9 +145,8 @@ def test_daily_budget_caps_uncached_runs(api, monkeypatch):
     """Audit finding: nothing bounded total LLM-consuming runs per day."""
     relay, _ = api
     monkeypatch.setattr(analyze_module, "_LOOPBACK", {"testclient"})
-    monkeypatch.setattr(
-        analyze_module, "get_settings", lambda: type("S", (), {"max_analyses_per_day": 2})()
-    )
+    capped = analyze_module.get_settings().model_copy(update={"max_analyses_per_day": 2})
+    monkeypatch.setattr(analyze_module, "get_settings", lambda: capped)
     codes = [
         relay.post(
             "/analyze", json={"company_name": "Apple"}, headers={"x-finsight-visitor": f"v{i}"}
