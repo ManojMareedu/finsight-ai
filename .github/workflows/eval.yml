@@ -14,10 +14,10 @@ name: Evaluation
 # judge calls, which would spend the free daily quota on one PR.
 on:
   pull_request:
-    paths: ["src/**", "requirements.txt", "evaluation/results/trust_eval_*", ".github/workflows/eval.yml"]
+    paths: ["src/**", "requirements.lock", "evaluation/results/trust_eval_*", ".github/workflows/eval.yml"]
   push:
     branches: [main]
-    paths: ["src/**", "requirements.txt", "evaluation/results/trust_eval_*", ".github/workflows/eval.yml"]
+    paths: ["src/**", "requirements.lock", "evaluation/results/trust_eval_*", ".github/workflows/eval.yml"]
   schedule:
     - cron: "0 6 * * *"
   workflow_dispatch:
@@ -47,9 +47,10 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
+          cache-dependency-path: requirements.lock
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install --no-deps -r requirements.lock
 
       # Every golden item traces to a pinned accession; every trust-set item
       # still has verbatim evidence and a grounded answer.

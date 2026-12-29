@@ -162,7 +162,8 @@ finsight-ai/
 ├── start.sh
 ├── .env.example
 ├── .dockerignore
-├── requirements.txt
+├── requirements.txt               # direct dependencies
+├── requirements.lock              # every installed package, exact versions (`make lock`)
 ├── pyproject.toml
 └── LICENSE
 ```
@@ -558,7 +559,7 @@ Audited 2026-12-10, at no cost. The full audit record (coverage ledger, findings
 
 **Supply chain**
 
-- Every version is pinned in `requirements.txt`.
+- `requirements.txt` pins what FinSight uses directly; `requirements.lock` fixes all 177 installed packages for the Space's processor. The image and CI install only the lock, and the base image is fixed by digest. After editing `requirements.txt`, run `make lock` (needs [uv](https://docs.astral.sh/uv/)).
 - `.github/dependabot.yml` sends weekly update PRs for pip, Actions and Docker.
 - Both workflows run with `permissions: contents: read`.
 - `eval.yml` gives the OpenRouter secret only to the nightly step that uses it.
@@ -710,6 +711,32 @@ cache, and rate limiter are in-process dicts. `main._check_single_worker` logs a
 `CRITICAL` line if the process ever starts with more than one worker, so that drift is
 loud rather than a silent source of 404-ing jobs and a rate limit N times looser than
 intended.
+
+**Deploying and going back.** A deploy is a normal push, never forced:
+
+```bash
+git fetch origin && git push hf origin/main:main
+```
+
+Hugging Face may rebuild the image from scratch at any time: after a push, a settings change
+or a factory rebuild. So a version is only safe to go back to if it still **builds today**. Only
+versions that contain `requirements.lock` qualify, because it fixes every package. **Never go
+back to `c11aa08`** or anything older: it can no longer be built.
+
+```bash
+GOOD=<commit>     # a version that ran well on the Space and has requirements.lock
+git cat-file -e "$GOOD:requirements.lock" && echo "has a lock"
+# 1. Prove that it still builds, with an empty cache. Stop here if it does not.
+git archive "$GOOD" | docker build --no-cache --platform linux/amd64 -t rollback-test -
+# 2. Put its files back as a new commit, without rewriting history.
+git fetch hf
+git push hf "$(git commit-tree "$GOOD^{tree}" -p hf/main -m "Restore $GOOD"):main"
+```
+
+The Space sleeps after 48 hours without visitors and starts again at the next visit. The app
+itself needs about 20 seconds to start (18 measured on 2026-12-29); Hugging Face adds its own time
+to find a machine and load the image, which has not been measured. The Space has no permanent
+storage, so saved reports and the filing index start empty after that.
 
 `docker-compose.yml` also defines an `api` and a `ui` service, behind a `split` profile,
 from the same root `Dockerfile`: `docker-compose --profile split up --build` runs them as

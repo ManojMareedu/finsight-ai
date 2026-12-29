@@ -1,4 +1,5 @@
-FROM python:3.11-slim
+# Fixed by digest, like every package below; Dependabot proposes newer ones.
+FROM python:3.11-slim@sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d
 
 # Security: run as non-root
 RUN useradd -m -u 1000 appuser
@@ -11,14 +12,15 @@ RUN apt-get update && apt-get install -y \
     build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy requirements first — Docker layer cache means this only
-# re-runs when requirements.txt actually changes
-COPY requirements.txt .
+# Copy the lock first — Docker layer cache means this only
+# re-runs when a dependency actually changes
+COPY requirements.lock .
 
-# CPU-only torch first: the Space has no GPU, and the default wheel drags in
-# ~8 GB of CUDA libraries. requirements.txt's torch pin is then already met.
-RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.15.0 \
-    && pip install --no-cache-dir -r requirements.txt
+# The lock names every package, direct and indirect, at an exact version (CPU-only
+# torch: the Space has no GPU). --no-deps installs nothing that is not in it, and
+# pip check fails the build if something is missing or does not fit. Without this,
+# a rebuild picks up new releases and an old version can stop building.
+RUN pip install --no-cache-dir --no-deps -r requirements.lock && pip check
 
 # Bake the embedding model into the image at build time
 # Without this, the 80MB model downloads on every cold start

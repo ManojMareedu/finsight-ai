@@ -1,4 +1,6 @@
 # Weekly dependency update PRs; every one must pass ci.yml and eval.yml.
+# A pip update changes requirements.txt only: run `make lock` on its branch, or
+# tests/test_dependencies.py stays red.
 version: 2
 updates:
   - package-ecosystem: pip
