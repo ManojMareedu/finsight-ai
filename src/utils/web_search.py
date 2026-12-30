@@ -42,17 +42,8 @@ def own_sites(company: str) -> list[str]:
     airline or the clothes maker."""
     words = data_fetchers._name_words(company)
     names = {"".join(words), "-".join(words)}
-    if (
-        words
-        and len(
-            {
-                cik
-                for _, title, cik in data_fetchers._get_edgar_tickers()
-                if _first(title) == words[0]
-            }
-        )
-        == 1
-    ):
+    listed = data_fetchers._get_edgar_tickers()
+    if len({cik for _, title, cik in listed if _first(title) == words[0]}) == 1:
         names.add(words[0])
     return sorted(f"{name}.com" for name in names if len(name) > 2)
 
