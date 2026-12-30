@@ -103,7 +103,11 @@ make trust-gate     # offline: re-verify the trust set + latest vs accepted base
   `nvidia/nemotron-3-ultra-550b-a55b:free` (`RAGAS_JUDGE_PROVIDER=openrouter`,
   `RAGAS_JUDGE_MODEL=...`); `openai/gpt-oss-20b:free` was withdrawn from
   OpenRouter's free list by 2026-12. The account allows **1,000 free requests/day
-  and 20/minute**; a full `make trust-eval` costs ~650, so one judged run per day.
+  and 20/minute**, and the live demo uses the same account.
+- **Tests use at most 600 model requests a day (UTC), and every one is counted.** Close to 600, stop and
+  go on the next day. On 2026-12-30 test runs used up all 1,000, and the demo could only show its saved
+  sample until midnight UTC. A script that asks models must count its requests and stop by itself. A full
+  `make trust-eval` costs ~650, so it no longer fits in one day: split it over two.
   `trust_eval` paces itself (3.5 s between live calls, LangChain rate limiter on
   the judge) because a 429 inside RAGAS silently becomes a NaN score.
 - **Validate a judge before trusting it:** `trust_eval judge-check` scores answers
