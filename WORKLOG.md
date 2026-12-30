@@ -1023,3 +1023,31 @@ and 233 filing chunks compared directly, both versions give exactly the same vec
 differences come from the approximate index, as before. The baseline was not changed.
 
 One Pfizer report in the new container, with Hugging Face blocked: 27 s, not degraded.
+
+### Deployed
+
+PR 28 and PR 29 were merged and every check on `main` passed, including the Docker build. `c6b8cac`
+went to the Space with a normal push at 06:09 UTC and was running at 06:12. One Microsoft report on
+the public page took 24.5 s and was not degraded. The Space log since that start mentions no
+download, and the app was ready after 8 s (10 s and 16 s before). GitHub closed critical alert #18.
+The README names `c6b8cac` as the version to go back to.
+
+## 2026-12-30 - Phase 2: better retrieval
+
+### The plan, written before measuring anything
+
+The 50 questions and their expected evidence do not change. Settings are chosen here, once, with
+the reason, and every version tried is reported.
+
+1. **Exact or approximate search.** Build today's index five times and search it both ways. If exact
+   search gives the same answer every time, it is used from then on and gives the new starting number.
+2. **Whole sections.** Items 1, 1A, 1C, 7 and 7A in full, instead of the first 150,000 characters.
+   Chunk size (1000), overlap (200) and top 8 stay as they are, so only the text changes.
+3. **Keyword search.** BM25 with the usual defaults (k1 1.5, b 0.75), words in lower case, no
+   stemming and no stop words. Combined with the current search by reciprocal rank fusion with the
+   usual constant 60 and equal weights. These are textbook values, not tuned here.
+4. **Four versions are measured:** old text and whole sections, each with and without keywords.
+5. **Rule for keeping a change:** top 8 must gain at least 3 more questions than it loses. Three is
+   just above the 0.48 to 0.52 spread that repeated builds of the same code gave.
+6. The section splitter is written without looking at the evidence, and separately from the one that
+   built the questions, so the pipeline does not grade itself.
