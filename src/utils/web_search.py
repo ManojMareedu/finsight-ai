@@ -29,7 +29,8 @@ _NOT_NEWS = re.compile(
     r"|price target|how to play|bargain|fair value|(under|over)valu(ed|ation)"
     r"|bull case|investment (story|narrative)|betting on|stock price, news"
     r"|simply wall st|motley fool|zacks|gurufocus|insider monkey|tipranks|seeking alpha"
-    r"|lead plaintiff|notifies investors|shareholder alert|securities investigation|investors who lost",
+    r"|lead plaintiff|notifies investors"
+    r"|shareholder alert|securities investigation|investors who lost",
     re.IGNORECASE,
 )
 _cache: dict[tuple[str, str], list[dict]] = {}  # (UTC day, query) -> pages
