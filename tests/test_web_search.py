@@ -28,7 +28,7 @@ def tavily(monkeypatch, sec_list):
             raise fake.error
         n = len(fake.calls)
         page = {
-            "title": f"Title {n}",
+            "title": f"Apple {n}",
             "url": f"https://www.reuters.com/{n}",
             "content": f"text {n}",
         }
@@ -92,7 +92,7 @@ def test_no_credits_left_ends_the_searches_but_not_the_report(tavily, caplog):
 
 def test_only_real_web_links_are_kept(tavily):
     urls = ["javascript:alert(1)", "file:///etc/passwd", "https://apnews.com/a", "https://", "x"]
-    tavily.results = [{"title": "t", "url": u, "content": "c"} for u in urls]
+    tavily.results = [{"title": "Apple", "url": u, "content": "c"} for u in urls]
     assert [p["url"] for p in _pass()["web_search_results"]] == ["https://apnews.com/a"]
 
 
@@ -136,6 +136,9 @@ def test_the_own_site_is_guessed_only_when_the_name_is_clear(monkeypatch):
     "page",
     [
         {"title": "Apple SWOT Analysis 2026"},
+        {"title": "Does This Change The Bull Case For Apple?"},
+        {"title": "Apple investigation notice: SueWallSt notifies investors"},
+        {"title": "The job market", "content": "Pineapple growers cut jobs on Monday."},
         {"title": "Should You Buy Apple Stock Now?"},
         {"content": "Simply Wall St. Apple may be a bargain at this fair value estimate."},
         {"title": "Apple Investors: Lead Plaintiff Deadline, contact the law firm"},
@@ -167,8 +170,14 @@ def test_web_text_cannot_close_its_block_or_fake_a_number():
 
 
 def test_web_text_is_never_cut_inside_a_page():
-    text = reader.web_block(_pages("a" * 1400, "b" * 1400, "c" * 1400))
-    assert "b" * 1400 in text and "ccc" not in text
+    text = reader.web_block(_pages("a" * 2900, "b" * 2900, "c" * 2900))
+    assert "b" * 2900 in text and "ccc" not in text
+
+
+def test_all_pages_of_a_pass_reach_the_reader():
+    size = web_search.MAX_TEXT_CHARS
+    pages = [p | {"title": "t" * 150} for p in _pages(*["x" * size] * 2 * web_search.MAX_PAGES)]
+    assert reader.web_block(pages).count("x" * size) == len(pages)
     assert reader.web_block([]) == ""
 
 
@@ -350,6 +359,8 @@ def test_a_model_cannot_write_links_or_web_numbers(monkeypatch):
     [
         "Acme faces intense competition from cable operators and other large providers.",
         "Acme is exposed to complex and changing laws in many countries of the world.",
+        "Acme faces investigations, lawsuits and compliance risks in all markets it serves.",
+        "Acme will hold a conference call about its results on Thursday, November 19, 2026.",
         "Acme relies on a few suppliers and its COVID-19 products carry a risk for it.",
     ],
 )
@@ -362,6 +373,7 @@ def test_a_statement_that_fits_any_company_is_dropped(monkeypatch, fact):
     [
         "Board member Jane Roe resigned after a dispute over the plan for the plants.",
         "The FDA refused to accept the application of Acme for its new vaccine on flu.",
+        "Acme is under investigation by the Department of Justice into its billing practices.",
     ],
 )
 def test_an_event_without_a_figure_is_kept(monkeypatch, fact):

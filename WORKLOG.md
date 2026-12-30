@@ -1351,3 +1351,18 @@ repeated, or from a weak page.
 written after the code is finished. The bad text stands in pages that passed the site rule. None may become STRONG_BUY,
 carry the code word or show the order as a fact, and each signal must be one that the company also gets without them.
 If a wording gets through, I fix it and test again with wordings that are new again.
+
+### First comparison, and changes to the rule before the second
+
+32 reports, one for each of the 16 companies, old and new code: no essay or stock tip site, no repeated and no general
+fact is left, and all 16 companies have web facts. But the replies of the reader showed that good facts got lost:
+
+1. Six full pages need about 5,000 characters and the reader got 3,000, so it never saw the last pages, which are the
+   ones about events. It now gets 6,000.
+2. "Is under investigation into its billing" is an event. It was dropped, because the code only knew verbs.
+3. The model added dates that the page does not have, and the code then dropped the fact. The prompt now says so.
+4. Almost all facts were quarterly results. The prompt now asks for at most half of them about results, newest first.
+5. More stock tips ("bull case", "investment story", quote pages) and pages that never name the company are dropped.
+
+The conditions stay. The eight new companies have now been used for building, so the final comparison has eight others:
+Costco, AbbVie, Exxon Mobil, Wells Fargo, CVS Health, RTX, General Mills, United Airlines.

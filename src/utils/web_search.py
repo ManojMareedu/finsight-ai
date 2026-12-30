@@ -26,9 +26,10 @@ OFFICIAL_SITES = (
 # News sites also carry stock tips, essays and law firms looking for clients.
 _NOT_NEWS = re.compile(
     r"\bswot\b|should you (buy|sell)|stocks? to (buy|watch|sell)|\bbuy,? (sell )?or (sell|hold)\b"
-    r"|price target|how to play|bargain|fair value|undervalued|overvalued"
+    r"|price target|how to play|bargain|fair value|(under|over)valu(ed|ation)"
+    r"|bull case|investment (story|narrative)|betting on|stock price, news"
     r"|simply wall st|motley fool|zacks|gurufocus|insider monkey|tipranks|seeking alpha"
-    r"|lead plaintiff|securities investigation|investors who lost",
+    r"|lead plaintiff|notifies investors|shareholder alert|securities investigation|investors who lost",
     re.IGNORECASE,
 )
 _cache: dict[tuple[str, str], list[dict]] = {}  # (UTC day, query) -> pages
@@ -72,6 +73,12 @@ def _clean_link(url: str, sites: list[str]) -> str:
     return parts._replace(netloc=host).geturl()
 
 
+def _is_news_about(company: str, text: str) -> bool:
+    name = _first(company)
+    named = any(word.startswith(name) for word in data_fetchers._name_words(text))
+    return named and not _NOT_NEWS.search(text)
+
+
 def search(query: str, company: str) -> list[dict]:
     """Up to 3 pages of the past year as {title, url, text}, from news sites, US government
     sites and the company's own. One credit, or none when the
@@ -85,7 +92,7 @@ def search(query: str, company: str) -> list[dict]:
         found = TavilyClient(api_key=settings.tavily_api_key).search(
             query=query,
             search_depth="basic",  # 1 credit; "advanced" costs 2
-            max_results=2 * MAX_PAGES,  # same price; some are dropped below
+            max_results=10,  # same price; some are dropped below
             include_domains=sites,
             time_range="year",
             timeout=settings.web_search_timeout_s,
@@ -101,6 +108,6 @@ def search(query: str, company: str) -> list[dict]:
             for page in found.get("results", [])
         ]
         _cache[day, query] = [
-            p for p in pages if p["url"] and not _NOT_NEWS.search(f"{p['title']} {p['text']}")
+            p for p in pages if p["url"] and _is_news_about(company, f"{p['title']} {p['text']}")
         ][:MAX_PAGES]
     return _cache[day, query]

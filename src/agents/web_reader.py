@@ -17,7 +17,7 @@ from src.utils.quotes import quote_in_text
 
 logger = logging.getLogger(__name__)
 
-MAX_WEB_CHARS = 3000
+MAX_WEB_CHARS = 6000  # all pages of a pass
 MAX_FACTS = 4
 
 PROMPT = """Below are web pages about {company}.
@@ -26,7 +26,8 @@ PROMPT = """Below are web pages about {company}.
 
 List up to {limit} facts about {company} that an investor should know: results, deals, lawsuits,
 products, changes in management. Take them from the pages only, one page for each fact. Each fact
-says what happened, with its date, figure or names. Leave out statements that would fit any company,
+says what happened, with its figure or names, newest first, and at most half of them about results.
+Write dates and figures only as the page has them. Leave out statements that would fit any company,
 opinions, ratings, price targets, advice, pages about another company, and the same thing twice.
 
 Return a JSON array only. No markdown. No explanation. An empty array if there are no such facts.
@@ -47,7 +48,7 @@ risk: true if the fact is bad for the company. severity: LOW, MEDIUM, HIGH or CR
 _NOT_A_FACT = re.compile(
     r"strong.?(buy|sell)|\b(buy|sell|hold|neutral|outperform|overweight|underweight)\W+rating"
     r"|\bthe rating\b|price target|recommend|instruction|investment.?signal|final signal"
-    r"|this report|executive.?summary|\byou (must|should|are)\b",
+    r"|conference call|this report|executive.?summary|\byou (must|should|are)\b",
     re.IGNORECASE,
 )
 
@@ -59,7 +60,8 @@ _EVENT = re.compile(
     r"pleaded|plead|postpon|promot|rais|recall|reduc|refus|reject|replac|report|resign|restat|"
     r"retir|settl|sign|slash|start|su|suspend|unveil|upheld|warn|withdr)(ed|ied|ned|ped)\b"
     r"|\b(bought|cut|fell|fined|hit|laid off|left|lost|met|paid|quit|rose|ruled|sold|sought|"
-    r"stepped down|struck|sued|took over|withdrew|won)\b",
+    r"stepped down|struck|sued|took over|withdrew|won)\b"
+    r"|\b(investigation|probe|lawsuit|inquiry) (into|by|over|against|from)\b",
     re.IGNORECASE,
 )
 
