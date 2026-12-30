@@ -19,7 +19,7 @@ from src.evaluation import trust_eval
 from src.evaluation.dataset import fetch_pinned_filing, pinned_filings
 from src.rag.embeddings import get_embeddings
 from src.rag.ingestion import UNSPLIT_CHARS, clean_sec_text, filing_chunks, splitter
-from src.rag.retriever import TOP_K, by_meaning
+from src.rag.retriever import TOP_K, by_keywords, by_meaning, fuse
 from src.utils.data_fetchers import _clean_filing_text
 
 OUT = os.path.join(trust_eval.RESULTS_DIR, "retrieval_versions")
@@ -55,7 +55,8 @@ def measure() -> dict[str, dict]:
             question = np.array(model.embed_query(it["question"]))
             meaning = by_meaning(vectors[it["company"]], question)
             stored = any(trust_eval.evidence_found(it["evidence"], c) for c in chunks)
-            for name, order in {"meaning": meaning}.items():
+            both = fuse(meaning, by_keywords(chunks, it["question"]))
+            for name, order in {"meaning": meaning, "meaning + keywords": both}.items():
                 top = [chunks[i] for i in order[:TOP_K]]
                 records.setdefault(f"{text}, {name}", []).append(
                     {
