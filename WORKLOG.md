@@ -1096,3 +1096,76 @@ JPMorgan should need 21 to 45 s for storing there. That is an estimate, not a me
 **What this does not show.** The questions were written from the passages and share words with them,
 which helps keyword search. The same 50 were used to decide what to keep. And a report still uses only
 the first 8 passages of its "revenue" search (TODO P1-30), so reports will improve less than 0.92 suggests.
+
+## 2026-12-30 - Phase 2 on the live demo
+
+Pull request 31 was merged (`c597516`), every check on main passed, deployed with one normal push.
+
+| First report on the public demo | Time | Storing the filing | Degraded | Saved sample |
+|---|---|---|---|---|
+| JPMorgan (655 chunks) | 46 s | 29 s | no | no |
+| Pfizer (356 chunks) | 37 s | 17 s | no | no |
+| Starbucks (208 chunks), never used before | 22 s | 10 s | no | no |
+
+Storing is measured from "No filing found" to the end of the search, so it includes the download. The
+largest filing fits well inside 150 s. `c597516` is the new safe version.
+
+## 2026-12-30 - P1-30: a report should use all four searches
+
+### The rule, written before testing it
+
+Today: the filing agent runs four searches (results, risks, competition, outlook), 8 passages each, puts
+them in one list and keeps the first 8. Those are all from the first search. Both model steps then cut the
+text at 4,000 characters, about 4 passages. So risks are written from passages about revenue.
+
+New:
+
+1. **Report step:** take the best passage of each search in turn, then the second best of each, and so on,
+   skipping any already taken, up to 8. The first four are then one from each search.
+2. **Risk step:** the passages of the risk search, best first. If that search found nothing, the report's.
+3. The four questions, 8 passages per search and the 4,000 characters stay as they are. So a difference
+   comes from the choice of passages, and prompts do not grow.
+
+**The comparison.** Apple, JPMorgan, Pfizer, Coca-Cola and Ford (the five of the model comparison), old and
+new code at the same time, 3 reports each, 30 in all, because one model answer varies a lot. Both read the
+same index and get the same web results for the same search. Counted without a model:
+
+- a **quote** is supported if 8 words in a row stand in the filing's stored text (`quote_in_filing`);
+- a **number** in the report's text is supported if the filing, the EDGAR figures or the web results given
+  to the report have it, also when rounded or written in millions or billions. Years and
+  numbers below 10 without a unit are not counted.
+
+**Keep it only if** supported quotes per report go up; the supported share of quotes and of numbers does not
+fall by more than 0.05; no more reports are degraded; and every report ends inside 150 seconds.
+
+### P1-30 results
+
+15 old and 15 new reports. The new rule was kept: it passed every condition.
+
+| | Old | New |
+|---|---|---|
+| Supported quotes per report | 2.9 | 4.5 |
+| Share of quotes supported | 43 of 55 (0.78) | 68 of 71 (0.96) |
+| Share of numbers supported | 305 of 305 | 214 of 214 |
+| Degraded | 0 | 0 |
+| Time, median and longest (Mac, filing already stored) | 16 s, 29 s | 18 s, 25 s |
+
+The risk step used to read only Management's Discussion for JPMorgan, Pfizer and Ford; now it reads
+mostly Item 1A. Every report and the risk sections side by side: `evaluation/results/report_passages.md`.
+
+- **The number check was tested**, because 100% looked too good. Numbers changed on purpose by 9 to 17%
+  were accepted in 7 of 100 cases, against the passages and EDGAR figures the report was given.
+- **Most old quotes that failed were real but too short** to count (under 8 words). So the gain is more and
+  fuller evidence, not fewer inventions. The three new failures are one Pfizer passage cut at 4,000 characters.
+- **Not better everywhere:** 14 figures per report instead of 20; JPMorgan's risks lean on liquidity; Pfizer's
+  no longer name falling COVID-19 sales (TODO P2-27).
+- **Signals moved:** JPMorgan and most of Coca-Cola from BUY to HOLD, Ford from SELL to HOLD. Nothing here says
+  which is right.
+- **Plan and test differ in one point:** there were no web results to share. Web search is off (TODO P1-32).
+
+### What happens when a first report runs out of time
+
+Forced locally with a 2-second limit: the visitor got the saved sample, the filing went on storing, and the next
+try used it (0 chunks, then all 356, never a number between). A filing is written in one database
+transaction. Killing the process at 24 moments around that write left nothing 23 times and everything once.
+A restart loses all stored filings, because the Space has no storage (HF API: `storage: None`).

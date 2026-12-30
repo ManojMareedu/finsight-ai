@@ -1,5 +1,6 @@
 # src/agents/filing_agent.py
 import logging
+from itertools import zip_longest
 
 from src.graph.state import DueDiligenceState
 from src.rag.chroma_client import get_chroma_client
@@ -50,33 +51,34 @@ def filing_agent(state: DueDiligenceState) -> dict:
         logger.info(f"Filing already in ChromaDB for {company} — skipping ingestion")
 
     # --- Retrieval ---
-    # Use multiple queries so the synthesis agent gets diverse context
+    # One search per topic of the report
+    risk_query = f"{company} risk factors business challenges regulatory"
     queries = [
         f"{company} revenue profit financial performance results",
-        f"{company} risk factors business challenges regulatory",
+        risk_query,
         f"{company} competitive position market share industry",
         f"{company} future outlook growth strategy guidance",
     ]
 
-    all_chunks: list[str] = []
+    found: dict[str, list[str]] = {}
     for query in queries:
         try:
             docs = retrieve_context(query, company=company)
-            all_chunks.extend([d.page_content for d in docs])
+            found[query] = [d.page_content for d in docs]
         except Exception as e:
             logger.warning(f"Retrieval failed for query '{query}': {e}")
+            found[query] = []
 
-    # Deduplicate while preserving order
-    seen: set[str] = set()
-    unique_chunks: list[str] = []
-    for chunk in all_chunks:
-        if chunk not in seen:
-            seen.add(chunk)
-            unique_chunks.append(chunk)
+    # The best passage of each search in turn, then each second best, without repeats.
+    # One list after the other would give the report the first search only.
+    unique_chunks = list(
+        dict.fromkeys(c for rank in zip_longest(*found.values()) for c in rank if c)
+    )
 
     logger.info(f"Filing agent retrieved {len(unique_chunks)} unique chunks for {company}")
 
     return {
         "filing_chunks": unique_chunks,
-        "retrieved_context": unique_chunks[:8],  # top 8 chunks passed to synthesis
+        "retrieved_context": unique_chunks[:8],  # read by the report step
+        "risk_context": found[risk_query],  # read by the risk step
     }

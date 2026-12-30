@@ -404,8 +404,8 @@ Gained and lost count questions against the first row. What these numbers do not
 - A model wrote the questions from the passages, so they share words with them. That helps keyword
   search; people who ask in their own words will see less.
 - 50 questions is a small set, and it was also used to decide what to keep.
-- It measures finding a passage, not the quality of a report. A report still uses only the first 8
-  passages of one general search (TODO P1-30).
+- It measures finding a passage, not the quality of a report. A report reads about 4 passages
+  in each of its two model steps: one from each search, and the best of the risk search.
 - All 24 of these filings split into sections. Of 15 other large companies, Citigroup, Wells Fargo and
   GE did not split fully; for those, the first 150,000 characters of the remaining text are stored too.
 
@@ -744,10 +744,10 @@ or a factory rebuild. So a version is only safe to go back to if it still **buil
 versions that contain `requirements.lock` qualify, because it fixes every package. **Never go
 back to `c11aa08`** or anything older: it can no longer be built.
 
-The newest safe version is **`c6b8cac`**, live since 2026-12-30. The first was `98d06eb`.
+The newest safe version is **`c597516`**, live since 2026-12-30. Before it: `c6b8cac`. The first was `98d06eb`.
 
 ```bash
-GOOD=c6b8cac      # or a later version that ran well on the Space and has requirements.lock
+GOOD=c597516      # or a later version that ran well on the Space and has requirements.lock
 git cat-file -e "$GOOD:requirements.lock" && echo "has a lock"
 # 1. Prove that it still builds, with an empty cache. Stop here if it does not.
 git archive "$GOOD" | docker build --no-cache --platform linux/amd64 -t rollback-test -

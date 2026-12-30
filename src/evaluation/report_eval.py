@@ -349,7 +349,12 @@ def run_pipeline(company: str, ticker: str = "") -> dict:
     return {
         "company": company,
         "report": final.get("final_report"),
-        "contexts": final.get("retrieved_context", []),
+        # Everything the two model steps were given.
+        "contexts": list(
+            dict.fromkeys(final.get("retrieved_context", []) + final.get("risk_context", []))
+        ),
+        # Risk citations are copied from these, so they are scored against these only.
+        "risk_contexts": final.get("risk_context") or final.get("retrieved_context", []),
         "degraded": final.get("degraded", False),
         "seconds": round(time.perf_counter() - started, 2),
     }
@@ -460,7 +465,7 @@ def run_product_eval(
             numeric["matched"] += item["matched"]
             numeric["compared_numerically"] += item["compared_numerically"]
             numeric["misses"].extend({"company": company, **m} for m in item["misses"])
-            cite = citation_attribution(report.get("risk_factors", []), outcome["contexts"])
+            cite = citation_attribution(report.get("risk_factors", []), outcome["risk_contexts"])
             citations["scored"] += cite["scored"]
             citations["matched"] += cite["matched"]
             citations["unsupported"].extend(cite["unsupported"])

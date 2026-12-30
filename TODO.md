@@ -14,7 +14,7 @@ PR 25 and has been live since 2026-12-29.
 
 Done 2026-12-30: 0.92 in the top 8, from 0.52. Table and limits: README, Evaluation; WORKLOG.
 
-Next candidates: P1-30 (reports use only one of the four searches), signal stability (P1-26), a test
+Next candidates: web search (P1-32), narrow risks (P2-27), signal stability (P1-26), a test
 on more companies, dependency projects (P2-8, P2-21, P2-22), new features (P2-5), a page redesign.
 
 ---
@@ -234,9 +234,17 @@ Fixed ones are checked off in place.
   the copy in the image was in root's folder, where `appuser` could not find it. See WORKLOG.
 - [x] **P2-24 · sentence-transformers 5.6.0** (closes critical alert #18). DONE 2026-12-30: no other
   package changed and retrieval is the same. See WORKLOG.
-- [ ] **P1-30 · A report uses only one of its four searches.** `filing_agent` keeps the first 8
+- [x] **P1-30 · A report uses only one of its four searches.** `filing_agent` keeps the first 8
   passages, which all come from the "revenue" search; the risk agent reads 5 of them. The risk,
   competition and outlook searches are thrown away. Take some from each and measure the reports.
+  DONE 2026-12-30: 4.5 supported risk quotes per report, from 2.9 (`report_passages.md`).
+- [ ] **P1-32 · Web search is off everywhere.** There is no `TAVILY_API_KEY` on the Space, and the
+  `tavily` package is not in the lock, so a key alone would not switch it on. The second research pass
+  needs web results, so it never runs. And the risk step's 4,000 characters are already full of filing
+  text, so web text would be cut off. Decide: finish it, or remove it and its claims in the README.
+- [ ] **P2-27 · Risks can be narrow.** JPMorgan's now lean on liquidity and lost credit losses; Pfizer's
+  miss its falling COVID-19 sales. Try more room than 4,000 characters, and two risk passages from
+  Management's Discussion. Reports also quote fewer figures than before (14 per report, from 20).
 - [ ] **P1-31 · Questions in a visitor's own words.** The 50 were written from the passages and share
   words with them. Write a second set that does not, to see what keyword search is really worth.
 - [ ] **P2-25 · Sections of Citigroup, Wells Fargo and GE.** Wells Fargo keeps most text in a separate
