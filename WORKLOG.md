@@ -976,3 +976,28 @@ the Space with a normal push at 18:06 UTC and was running at 18:08. One Nvidia r
 public page took 18 s: complete, not degraded, not a saved sample, both steps by
 nvidia/nemotron-3.5-super-vl:free. `98d06eb` is now the first safe version to go back to, and
 the README says so.
+
+## 2026-12-30 - The app uses the embedding model inside the image
+
+**The problem.** The image has always contained the embedding model, but the build saved it in
+root's folder and the app runs as `appuser`. The app never found it and downloaded the model from
+Hugging Face at every fresh start, whatever version was newest that day. Without Hugging Face the
+app could not start at all.
+
+**The fix.** The model is fixed to revision `1110a243`, the newest one, which the Space was already
+downloading. It is stored in `/opt/huggingface`, where every user can read it, and downloads are
+switched off in the image. The build itself loads the model as `appuser` with downloads off, and
+fails if that does not work. `tests/test_embedding_model.py` keeps those build steps in order.
+
+**Proof** (x86-64 image, emulated on a Mac):
+
+| Test | Result |
+|---|---|
+| Old image, no network | model does not load |
+| New image, no network at all | app starts in 16 s, model loaded as `appuser`, `/health` ok |
+| New image, only Hugging Face blocked | one Apple report: 33 s, 188 filing chunks indexed, not degraded |
+| All tests inside the new image | 307 passed |
+
+**Alerts.** #10, #15, #16 and #17 were dismissed on GitHub because the weak code is not used. #25
+(pillow) stays open until a fix is released. `TODO.md` lists the LangChain group as one later
+project, and ragas and datasets as separate upgrades, because they can move evaluation scores.

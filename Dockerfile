@@ -22,13 +22,17 @@ COPY requirements.lock .
 # a rebuild picks up new releases and an old version can stop building.
 RUN pip install --no-cache-dir --no-deps -r requirements.lock && pip check
 
-# Bake the embedding model into the image at build time
-# Without this, the 80MB model downloads on every cold start
-# adding 2-3 minutes to first request on HuggingFace
-RUN python -c "\
-from sentence_transformers import SentenceTransformer; \
-SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2'); \
-print('Embedding model cached')"
+# Bake the embedding model into the image, at the revision fixed in config.py.
+# HF_HOME is outside any home directory: this runs as root and the app as appuser,
+# so root's default cache would never be found. Only the two files that name the
+# model are copied first, so other source changes do not download it again.
+ENV HF_HOME=/opt/huggingface
+COPY src/utils/config.py src/utils/
+COPY src/rag/embeddings.py src/rag/
+RUN python -c "from src.rag.embeddings import LocalEmbeddings; LocalEmbeddings()"
+
+# From here on the model comes from the image or not at all.
+ENV HF_HUB_OFFLINE=1
 
 # Copy application code after dependencies
 # This layer only rebuilds when source code changes
@@ -45,6 +49,10 @@ ENV REPORTS_DIR=/data/reports
 RUN mkdir -p /data/chroma /data/reports && chown -R appuser:appuser /app /data
 
 USER appuser
+
+# Fails the build if appuser cannot load the baked model without downloading it.
+RUN python -c "from src.rag.embeddings import get_embeddings; \
+assert len(get_embeddings().embed_query('test')) == 384"
 
 EXPOSE 7860
 

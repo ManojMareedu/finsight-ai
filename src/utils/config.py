@@ -4,6 +4,12 @@ from functools import lru_cache
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# The embedding model, at one exact revision. Constants, not settings: the image holds
+# only this copy and never downloads another, and a different one would not match the
+# index. To change it, rebuild the image and the index.
+EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+EMBEDDING_REVISION = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+
 # OpenRouter's router over whatever is free right now. It answers with a different
 # model each time, so it is only ever the last try, never a configured choice.
 FREE_ROUTER = "openrouter/free"

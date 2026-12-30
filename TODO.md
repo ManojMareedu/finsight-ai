@@ -176,14 +176,18 @@ companies, new features (P2-5) and a page redesign.
   quota budget (plus the unvalidated compose port candidate). See README
   "Security" and WORKLOG 2026-12-10.
 
-- [ ] **P2-8 · Major dependency migration (26 unreachable advisories).** Remaining
-  pip-audit advisories need LangChain 1.x, LangGraph 1.x, RAGAS ≥0.3, Transformers 5,
-  Sentence-Transformers 5, datasets 5; chromadb 0.5.20 has no fix (its advisories
-  need server/auth mode, which FinSight does not use). None is reachable from
-  FinSight's code today (no prompt loading from files, no image token counting, no
-  HTMLHeaderTextSplitter, no checkpointer/SDK/cache backend, one fixed embedding
-  model). Migrate as one change and re-run `make trust-eval` (RAGAS scores move
-  with the library).
+- [ ] **P2-8 · LangChain group to 1.x, as one later project.** langchain, langchain-core,
+  -community, -openai, -text-splitters, -chroma, -ollama and langgraph have to move together:
+  none resolves alone. Closes GitHub alerts #3, #8, #12, #22, #23 and #24. FinSight's code
+  reaches none of them today (no prompt loading from files, no image token counting, no
+  HTMLHeaderTextSplitter, no checkpointer). Rerun `make benchmark` and `make trust-eval` after.
+- [ ] **P2-21 · Upgrade ragas on its own** (0.3.0 closes alert #4). It can change the evaluation
+  scores by itself, so measure old and new on the same answers before accepting a new baseline.
+- [ ] **P2-22 · Upgrade datasets on its own** (5.0.1 closes alert #19). It feeds the evaluation,
+  so check that scores do not move. Not in the same change as ragas.
+- [ ] **P2-23 · Alert #25 (pillow) has no fix yet.** Kept open; upgrade when one is released.
+  #10 (ragas), #15, #16 and #17 (chromadb) also have none, and were dismissed on 2026-12-30
+  because the weak code is not used.
 
 - [ ] **P2-9 · (low) LLM text renders as Streamlit Markdown.** Links and images in
   model output stay live (`src/ui/app.py:73-125`); a poisoned web answer could make
@@ -237,6 +241,8 @@ Fixed ones are checked off in place.
   the provider closes the connection. Stream and close it if threads ever pile up.
 - [x] **P1-28 · A rebuild could pick up new, incompatible packages.** DONE 2026-12-29: every
   package is fixed in `requirements.lock`. It took the demo down that day. See WORKLOG.
+- [x] **P1-29 · The app downloaded its embedding model at every fresh start.** DONE 2026-12-30:
+  the copy in the image was in root's folder, where `appuser` could not find it. See WORKLOG.
 - [ ] **P2-14 · `trust_eval run` does not check for missing filings** (`retrieval` does).
 - [ ] **P2-15 · `make trust-eval` runs no judge** when `judge_check.json` selected none,
   then overwrites the latest result without judged scores.
