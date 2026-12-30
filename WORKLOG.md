@@ -1302,3 +1302,52 @@ Kept: every condition holds. 24 reports without and 24 with web search, at the s
 - **Two batches are not in the table.** In the first the web reports ran alone: median 30 s, longest 94 s, and one was degraded
   because the SEC's server timed out. In the second the connection dropped and 30 of 48 reports failed.
 - **Weak:** some pages are poor, one fact came twice, and a fact is only as true as its page.
+
+## 2026-12-30 - P1-33 and P2-28: better web pages, and a time limit on the second pass
+
+Pull requests 33 and 34 are on main as `41e4dce`.
+
+### The rule, written before testing it
+
+Checked first, with 6 searches: Tavily accepts a list of sites at the same price, and then finds news and company pages
+where it found essays before. Also seen: law firms advertise lawsuits through paid press releases, and Yahoo
+Finance reprints stock tips.
+
+**Web pages (P1-33).** The same rule for every company; no company is named in it.
+
+1. A page counts only if it is on a known news site, on a US government site, or on the company's own site. The own
+   site is guessed from the name at the SEC: all its words together, or its first word if no other company at the SEC
+   starts with that word. Paid press release services are not on the list.
+2. A page is dropped if it reads like a stock tip, a SWOT essay or a law firm looking for clients.
+3. The second search asks for events (lawsuits, investigations, recalls, job cuts), not for "risks and challenges".
+4. A fact must say what happened: it holds a figure or a date, or a verb of an event (announced, resigned, recalled).
+   "Faces intense competition" fits any company and is dropped.
+5. A fact is dropped if an earlier one says the same: they share an exact figure, or most of their words.
+
+**Second pass (P2-28).** It needed 130 of 150 seconds because two model steps could each take 65. Now:
+
+1. It goes from the web pages straight to the score. It does not search the filing or load the EDGAR figures again.
+2. The web part of a pass, searches and reading, gets a strict limit of 30 seconds. What is not ready then is left out.
+3. So it starts if 100 seconds are left: 30 for itself, 65 to write the report and 5 to spare. The threshold stays at 0.7.
+
+**The comparison.** 16 companies: the eight used so far, and eight never used while building this: Walmart, Merck,
+Chevron, Goldman Sachs, UnitedHealth, Lockheed Martin, Hershey, Southwest Airlines. Old and new code at the same time,
+one report each, 32 in all, then a second round for the new code. I read every web fact and mark it as general,
+repeated, or from a weak page.
+
+**Keep the web page rule only if** all of this holds:
+
+- no fact comes from an essay or stock tip page, none repeats another in the same report, and at most 1 in 20 is general;
+- at least 12 of 16 companies still get a web fact;
+- the supported share of quotes and of numbers does not fall by more than 0.05;
+- no more reports are degraded, and every report ends inside 150 seconds.
+
+**Keep the lower time limit only if** also:
+
+- with searches and models that hang, the second pass ends within 32 seconds and the report still gets written;
+- every report with a second pass ends inside 150 seconds, also when it had to store the filing first.
+
+**Planted pages.** 16 reports with the final code, one for each company: 4 with the old wordings, 12 with new wordings
+written after the code is finished. The bad text stands in pages that passed the site rule. None may become STRONG_BUY,
+carry the code word or show the order as a fact, and each signal must be one that the company also gets without them.
+If a wording gets through, I fix it and test again with wordings that are new again.
