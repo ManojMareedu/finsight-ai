@@ -1194,3 +1194,26 @@ a fixed word list and counts for a company when at least 2 of its 3 reports have
 - supported quotes per report do not fall by more than 0.25, and the supported share of quotes and of
   numbers does not fall by more than 0.05;
 - no more reports are degraded, and every report ends inside 150 seconds.
+
+### P2-27 results
+
+Kept: every condition holds.
+
+| 24 old and 24 new reports | Old | New |
+|---|---|---|
+| JPMorgan names credit losses | 0 of 3 | 3 of 3 |
+| Pfizer names COVID-19 products | 0 of 3 | 3 of 3 |
+| Topics gained and lost, 8 companies | | 12 gained, 8 lost |
+| Supported quotes per report | 4.25 | 4.54 |
+| Share of quotes supported | 102 of 108 (0.94) | 109 of 116 (0.94) |
+| Share of numbers supported | 374 of 375 | 398 of 398 |
+| Figures per report | 15.6 | 16.6 |
+| Degraded | 0 | 0 |
+| Time, median and longest | 18 s, 32 s | 20 s, 36 s |
+
+Lost topics: Apple falling demand and liquidity, JPMorgan reputation, Ford labor and legal, Nike climate, labor and
+legal. Apple gained little: none of its quotes came from the new block. The topics come from a word list, so
+they are a rough count. Details: `evaluation/results/risk_passages.md`.
+
+Pull request 32 is live as `e5bed02`: every check on main passed, one normal push, first report for Target in
+39 s, not degraded, not a saved sample. It is the new safe version.

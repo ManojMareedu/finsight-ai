@@ -46,6 +46,8 @@ POST /analyze  ──►  LangGraph workflow (src/graph/workflow.py)
   retrieval (k=8): exact search by meaning fused with BM25 keywords (WORKLOG 2026-12-30).
   The report step gets the best passages of all four searches in turn (`retrieved_context`), the
   risk step those of the risk search (`risk_context`). Each prompt holds 4,000 characters of them.
+  The risk step also gets 2 passages from Item 7 about what got worse (`discussion_context`, 2,000
+  characters).
 - **risk_agent** (`src/agents/risk_agent.py`) — LLM extracts 3–6 risks, derives a
   0–1 `risk_score` from a severity-weighted average.
 - **synthesis_agent** (`src/agents/synthesis_agent.py`) — `structured_chat`
