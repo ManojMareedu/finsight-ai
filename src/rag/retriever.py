@@ -1,44 +1,38 @@
-from typing import Any, Dict, List, Optional
+from typing import Any, List, Optional, cast
 
-from langchain_chroma import Chroma
+import numpy as np
 from langchain_core.documents import Document
 
 from src.rag.chroma_client import get_chroma_client
 from src.rag.embeddings import get_embeddings
 
-
-def get_retriever(company_filter: Optional[str] = None):
-    """
-    ChromaDB retriever using pure-relevance similarity search (k=8).
-
-    Reads the persist directory from settings so retrieval and ingestion
-    always point at the same store (e.g. /data/chroma in the container).
-
-    Retrieval params are benchmark-tuned: MMR diversity (lambda_mult<1) lowered
-    both retrieval precision and recall on the golden set, so we use plain
-    similarity; k=8 (vs 6) raised recall with no precision cost. See WORKLOG
-    2026-07-15 (company_precision 0.82->~0.96-1.0, gt_keyword_recall 0.61->~0.79).
-    """
-
-    vectorstore = Chroma(
-        client=get_chroma_client(),
-        embedding_function=get_embeddings(),
-        collection_name="financial_filings",
-    )
-
-    # Explicit typing avoids mypy conflicts
-    search_kwargs: Dict[str, Any] = {"k": 8}
-
-    if company_filter:
-        search_kwargs["filter"] = {"company": company_filter}
-
-    return vectorstore.as_retriever(
-        search_type="similarity",
-        search_kwargs=search_kwargs,
-    )
+# Benchmark-tuned (WORKLOG 2026-07-15): 8 beat 6 on recall at no cost in precision.
+TOP_K = 8
 
 
 def retrieve_context(query: str, company: Optional[str] = None) -> List[Document]:
+    """The TOP_K chunks closest to the query, by exact cosine similarity.
 
-    retriever = get_retriever(company_filter=company)
-    return retriever.invoke(query)
+    Chroma only stores the chunks here. Its approximate index lost passages that are
+    there to be found and gave different answers from one build to the next, and one
+    company has at most a few thousand chunks, so comparing with all of them is cheap.
+    """
+    # ponytail: reads every chunk of the company per query; keep them in memory if the
+    # read ever shows up beside the model calls.
+    got = (
+        get_chroma_client()
+        .get_or_create_collection("financial_filings")
+        .get(
+            where={"company": company} if company else None,
+            include=cast(Any, ["documents", "metadatas", "embeddings"]),
+        )
+    )
+    texts = got["documents"] or []
+    if not texts:
+        return []
+    metadatas = got["metadatas"] or []
+    vectors = np.asarray(got["embeddings"])
+    question = np.asarray(get_embeddings().embed_query(query))
+    # The model returns unit vectors, so the dot product is the cosine.
+    best = np.argsort(-(vectors @ question), kind="stable")[:TOP_K]
+    return [Document(page_content=texts[i], metadata=dict(metadatas[i])) for i in best]
