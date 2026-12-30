@@ -8,8 +8,8 @@ class DueDiligenceState(TypedDict):
     company_ticker: Optional[str]
 
     # Research agent outputs
-    web_search_results: List[str]
-    news_articles: List[dict]
+    web_search_results: List[dict]  # pages: n, pass, title, url, text
+    web_searches: Annotated[int, add]  # reducer → searches made for this report
     financial_metrics: dict  # authoritative EDGAR figures — wins over LLM guesses
 
     # Filing RAG outputs

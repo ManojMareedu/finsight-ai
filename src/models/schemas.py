@@ -41,6 +41,12 @@ class FinancialSnapshot(BaseModel):
     )
 
 
+class WebSource(BaseModel):
+    number: int  # the report's text cites it as [W<number>]
+    title: str
+    url: str = Field(pattern=r"^https?://\S+$")
+
+
 class DueDiligenceReport(BaseModel):
     company_name: str
     report_date: str = Field(default_factory=lambda: datetime.date.today().isoformat())
@@ -62,6 +68,7 @@ class DueDiligenceReport(BaseModel):
     risk_model: SkipJsonSchema[str] = ""
     synthesis_model: SkipJsonSchema[str] = ""
     generated_on: SkipJsonSchema[str] = ""  # UTC date the report was written
+    web_sources: SkipJsonSchema[list[WebSource]] = []  # links from the search, never a model
     disclaimer: str = Field(
         default=(
             "This report is AI-generated based on the most recent SEC 10-K filing available. "

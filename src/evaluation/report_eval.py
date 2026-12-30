@@ -327,7 +327,6 @@ def run_pipeline(company: str, ticker: str = "") -> dict:
         "research_complete": False,
         "error_messages": [],
         "web_search_results": [],
-        "news_articles": [],
         "financial_metrics": {},
         "filing_chunks": [],
         "retrieved_context": [],
@@ -355,11 +354,13 @@ def run_pipeline(company: str, ticker: str = "") -> dict:
                 final.get("retrieved_context", [])
                 + final.get("risk_context", [])
                 + final.get("discussion_context", [])
+                + [page["text"] for page in final.get("web_search_results", [])]
             )
         ),
         # Risk citations are copied from these, so they are scored against these only.
         "risk_contexts": (final.get("risk_context") or final.get("retrieved_context", []))
-        + final.get("discussion_context", []),
+        + final.get("discussion_context", [])
+        + [page["text"] for page in final.get("web_search_results", [])],
         "degraded": final.get("degraded", False),
         "seconds": round(time.perf_counter() - started, 2),
     }

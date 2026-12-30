@@ -23,7 +23,8 @@ def route_after_risk(state: DueDiligenceState) -> str:
     at least one CRITICAL.
 
     A pass is only worth its model call if it can read something new (the filing
-    does not change, only web results do) and still leave time to write the report.
+    does not change, only web pages do), has searches left, and can still leave time to
+    write the report.
     """
     settings = get_settings()
     risk_score = state.get("risk_score", 0.0)
@@ -33,6 +34,7 @@ def route_after_risk(state: DueDiligenceState) -> str:
         risk_score >= settings.risk_threshold
         and iterations < settings.max_agent_iterations
         and state.get("web_search_results")
+        and state.get("web_searches", 0) < settings.web_searches_per_report
         and remaining() > 2 * settings.llm_chain_timeout_s
     ):
         logger.info(f"Risk score {risk_score}, iterations={iterations}: looping back to research")

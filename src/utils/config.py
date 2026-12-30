@@ -101,6 +101,12 @@ class Settings(BaseSettings):
     # 1,000 free requests/day with headroom for retries and evaluation.
     max_analyses_per_day: int = 40
     risk_threshold: float = 0.7
+    # Web search (optional, needs TAVILY_API_KEY). The free plan has 1,000 credits a month;
+    # a search is 1, so 4 per report leave room for at least 250 new reports.
+    web_searches_per_report: int = 4
+    web_search_timeout_s: float = 8.0
+    # A saved report that used web pages is written again after this many days.
+    web_report_days: int = 7
 
     # Evaluation (RAGAS). Judge backend is configurable: "openrouter" (default —
     # works without a local daemon) or "ollama" (local). Eval runs manually/

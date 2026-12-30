@@ -12,7 +12,6 @@ import argparse
 import json
 import logging
 import os
-import re
 import statistics
 import threading
 import time
@@ -24,6 +23,7 @@ from src.models.schemas import DueDiligenceReport
 from src.observability.tracer import Span
 from src.utils import llm_client
 from src.utils.config import get_settings, require_free_model
+from src.utils.quotes import quote_in_text
 
 logger = logging.getLogger(__name__)
 
@@ -90,15 +90,6 @@ def capture() -> None:
         json.dump({"inputs": inputs}, f, indent=1)
 
 
-def quote_in_filing(citation: str, contexts: list[str]) -> bool:
-    """True if 8 words in a row of the citation stand in the filing text. The prompt
-    asks for 8 to 15 copied words, optionally after a section name."""
-    words = re.findall(r"[a-z0-9]+", citation.lower())
-    texts = [" " + " ".join(re.findall(r"[a-z0-9]+", c.lower())) + " " for c in contexts]
-    runs = (" " + " ".join(words[i : i + 8]) + " " for i in range(len(words) - 7))
-    return any(run in text for run in runs for text in texts)
-
-
 def _one_call(model: str, step: str, item: dict) -> dict:
     row: dict[str, Any] = {"model": model, "step": step, "company": item["company"]}
     started = time.monotonic()
@@ -111,9 +102,7 @@ def _one_call(model: str, step: str, item: dict) -> dict:
             report = DueDiligenceReport.model_validate_json(llm_client.extract_json(text))
             risks = [r.model_dump(mode="json") for r in report.risk_factors]
             row["summary"] = report.executive_summary
-        found = [
-            quote_in_filing(str(x.get("source_citation", "")), item["contexts"]) for x in risks
-        ]
+        found = [quote_in_text(str(x.get("source_citation", "")), item["contexts"]) for x in risks]
         row |= {"valid": True, "quotes": len(found), "quotes_found": sum(found)}
     except Exception as e:  # noqa: BLE001 - a failure is a result here
         row["seconds"] = round(time.monotonic() - started, 1)

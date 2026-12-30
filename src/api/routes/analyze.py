@@ -6,6 +6,7 @@ import os
 import secrets
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
@@ -152,6 +153,13 @@ def _cached_report(cik: str) -> dict | None:
         logger.info(f"New 10-K filed for CIK {cik} ({cached_date} -> {latest_date}), cache stale")
         _report_cache.pop(cik, None)
         return None
+    if report.get("web_sources"):
+        # News ages faster than a filing.
+        oldest = datetime.now(timezone.utc).date() - timedelta(days=get_settings().web_report_days)
+        if report.get("generated_on", "") < oldest.isoformat():
+            logger.info(f"Report for CIK {cik} rests on old web pages, writing it again")
+            _report_cache.pop(cik, None)
+            return None
     _report_cache[cik] = cached
     return report
 
@@ -224,7 +232,6 @@ def _resolve_and_run(company: str, ticker: str):
         "research_complete": False,
         "error_messages": [],
         "web_search_results": [],
-        "news_articles": [],
         "financial_metrics": {},
         "filing_chunks": [],
         "retrieved_context": [],

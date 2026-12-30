@@ -3,11 +3,13 @@
 F10/J7: this conditional edge was entirely untested. If the iteration guard
 is dropped, a persistently high risk score loops the graph forever."""
 
+import re
+
 from src.agents.research_agent import _build_queries
 from src.graph.workflow import route_after_risk
 from src.utils.deadline import report_deadline
 
-WEB = {"web_search_results": ["an answer"]}
+WEB = {"web_search_results": [{"n": 1, "title": "t", "url": "https://x.example", "text": "t"}]}
 
 
 def test_high_risk_loops_back_to_research():
@@ -64,8 +66,10 @@ def test_no_second_pass_when_it_would_not_fit_the_deadline():
         assert route_after_risk(state) == "proceed_to_synthesis"
 
 
-def test_news_queries_use_the_current_year():
-    import datetime
+def test_no_second_pass_once_the_searches_are_spent():
+    state = {"risk_score": 0.9, "iterations": 1, "web_searches": 4, **WEB}
+    assert route_after_risk(state) == "proceed_to_synthesis"
 
-    year = datetime.date.today().year
-    assert f"{year - 1} {year}" in _build_queries("Acme Corp", [])[0]
+
+def test_search_text_has_no_year():
+    assert not any(re.search(r"\b20\d\d\b", q) for q in _build_queries("Acme Corp", []))

@@ -7,6 +7,7 @@ import re
 import secrets
 import time
 from datetime import datetime
+from urllib.parse import quote
 
 import requests
 import streamlit as st
@@ -163,6 +164,16 @@ def render_report(report: dict, saved_from: str | None = None, asked_for: str = 
         with st.expander("Data Sources Used"):
             for src in sources:
                 st.write(f"- {src}")
+
+    # --- Web pages, apart from the filing ---
+    pages = report.get("web_sources") or []
+    if pages:
+        st.subheader("Web sources, not from the SEC filing")
+        for page in pages:
+            # A stranger's title: nothing in it may count as formatting or end the link.
+            title = re.sub(r"([^\w\s])", r"\\\1", page["title"]) or "page"
+            url = quote(page["url"], safe=":/?&=%#~+,;@")
+            st.markdown(f"\\[W{page['number']}\\] [{title}]({url})")
 
     # --- Which models wrote it ---
     if report.get("synthesis_model"):

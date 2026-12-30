@@ -13,7 +13,15 @@ def _state():
     return {
         "company_name": "Apple",
         "retrieved_context": ["some 10-K risk text"],
-        "web_search_results": ["some web context"],
+        "web_search_results": [
+            {
+                "n": 1,
+                "pass": 1,
+                "title": "t",
+                "url": "https://x.example",
+                "text": "some web context",
+            }
+        ],
     }
 
 
@@ -95,7 +103,15 @@ def test_no_filing_and_no_financials_is_degraded(monkeypatch):
         {
             "company_name": "Qqqqq Industries",
             "retrieved_context": [],
-            "web_search_results": ["a search result about something else"],
+            "web_search_results": [
+                {
+                    "n": 1,
+                    "pass": 1,
+                    "title": "t",
+                    "url": "https://x.example",
+                    "text": "something else",
+                }
+            ],
             "financial_metrics": {},
         }
     )
