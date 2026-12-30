@@ -1137,3 +1137,35 @@ same index and get the same web results for the same search. Counted without a m
 
 **Keep it only if** supported quotes per report go up; the supported share of quotes and of numbers does not
 fall by more than 0.05; no more reports are degraded; and every report ends inside 150 seconds.
+
+### P1-30 results
+
+15 old and 15 new reports. The new rule was kept: it passed every condition.
+
+| | Old | New |
+|---|---|---|
+| Supported quotes per report | 2.9 | 4.5 |
+| Share of quotes supported | 43 of 55 (0.78) | 68 of 71 (0.96) |
+| Share of numbers supported | 305 of 305 | 214 of 214 |
+| Degraded | 0 | 0 |
+| Time, median and longest (Mac, filing already stored) | 16 s, 29 s | 18 s, 25 s |
+
+The risk step used to read only Management's Discussion for JPMorgan, Pfizer and Ford; now it reads
+mostly Item 1A. Every report and the risk sections side by side: `evaluation/results/report_passages.md`.
+
+- **The number check was tested**, because 100% looked too good. Numbers changed on purpose by 9 to 17%
+  were accepted in 7 of 100 cases, against the passages and EDGAR figures the report was given.
+- **Most old quotes that failed were real but too short** to count (under 8 words). So the gain is more and
+  fuller evidence, not fewer inventions. The three new failures are one Pfizer passage cut at 4,000 characters.
+- **Not better everywhere:** 14 figures per report instead of 20; JPMorgan's risks lean on liquidity; Pfizer's
+  no longer name falling COVID-19 sales (TODO P2-27).
+- **Signals moved:** JPMorgan and most of Coca-Cola from BUY to HOLD, Ford from SELL to HOLD. Nothing here says
+  which is right.
+- **Plan and test differ in one point:** there were no web results to share. Web search is off (TODO P1-32).
+
+### What happens when a first report runs out of time
+
+Forced locally with a 2-second limit: the visitor got the saved sample, the filing went on storing, and the next
+try used it (0 chunks, then all 356, never a number between). A filing is written in one database
+transaction. Killing the process at 24 moments around that write left nothing 23 times and everything once.
+A restart loses all stored filings, because the Space has no storage (HF API: `storage: None`).

@@ -12,6 +12,7 @@ golden set is generated from XBRL company facts, so two runs are comparable.
 | `trust_eval_baseline.json` | `trust_eval gate --accept`, or `accept-retrieval` for a retrieval-only run | The accepted run CI compares against. Its `measured` field says which day each part comes from: retrieval 2026-12-30, whole sections with exact and keyword search; judged scores 2026-12-10, before it. A tracked score more than 0.05 below it fails `.github/workflows/eval.yml`. |
 | `trust_eval_before_fix.*` | frozen copy | The run before the XBRL-header ingestion fix, kept for the before/after. |
 | `retrieval_versions.*` | `make retrieval-bench` | Every retrieval version tried on the 50 questions, with 95% ranges, the questions gained and lost, and the rank of each question's passage. |
+| `report_passages.md` | one comparison, 2026-12-30 | Reports before and after using all four searches: passages, supported quotes and numbers, time, risk sections side by side. |
 | `judge_check.json` | `trust_eval judge-check` | How well each candidate judge separated answers of known quality. Reported beside every judged number. |
 | `latest.json` | `make eval` | **RAGAS quality gate** — the 4 RAGAS metrics with coverage + a pass/fail against thresholds (`sys.exit`). |
 | `benchmark_<timestamp>.*`, `product_eval_<timestamp>.*` | either | Per-run snapshots (git-ignored; regenerate anytime). |

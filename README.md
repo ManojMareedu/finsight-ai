@@ -404,8 +404,8 @@ Gained and lost count questions against the first row. What these numbers do not
 - A model wrote the questions from the passages, so they share words with them. That helps keyword
   search; people who ask in their own words will see less.
 - 50 questions is a small set, and it was also used to decide what to keep.
-- It measures finding a passage, not the quality of a report. A report still uses only the first 8
-  passages of one general search (TODO P1-30).
+- It measures finding a passage, not the quality of a report. A report reads about 4 passages
+  in each of its two model steps: one from each search, and the best of the risk search.
 - All 24 of these filings split into sections. Of 15 other large companies, Citigroup, Wells Fargo and
   GE did not split fully; for those, the first 150,000 characters of the remaining text are stored too.
 
