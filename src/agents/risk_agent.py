@@ -106,6 +106,14 @@ def risk_agent(state: DueDiligenceState) -> dict:
         # delimiter off every real filing (>4000 chars), leaving the block
         # unterminated so the trailing task instructions read as untrusted data.
         combined = wrap_untrusted(combined[:4000])
+        discussion = "\n---\n".join(state.get("discussion_context", []))[:2000]
+        if discussion:
+            changed = wrap_untrusted(discussion)
+            combined = (
+                f"Risk factors:\n{combined}\n\n"
+                f"Management's Discussion, what changed this year:\n{changed}\n\n"
+                "Name at least one risk from each of the two blocks, if it holds one."
+            )
 
     prompt = RISK_PROMPT.format(company=company, context=combined)
 

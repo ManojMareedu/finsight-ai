@@ -1169,3 +1169,51 @@ Forced locally with a 2-second limit: the visitor got the saved sample, the fili
 try used it (0 chunks, then all 356, never a number between). A filing is written in one database
 transaction. Killing the process at 24 moments around that write left nothing 23 times and everything once.
 A restart loses all stored filings, because the Space has no storage (HF API: `storage: None`).
+
+## 2026-12-30 - P2-27: risks from Management's Discussion too
+
+### The rule, written before testing it
+
+The risk step reads only the risk search, about 4 passages. What went wrong this year (credit losses, falling
+sales) stands in Management's Discussion (Item 7), so reports lost it.
+
+1. One more search, only inside Item 7, for what got worse. The same words for every company: "decline in
+   revenue, losses, higher costs, lower demand". It uses the same search code and makes no model call.
+2. The risk step gets the best 2 of its passages that it does not already have, in a block of their own with
+   2,000 characters. The 4,000 characters for the risk search stay. A filing without an Item 7 gets no block.
+3. The prompt names the two blocks and asks for at least one risk from each, if it holds one.
+
+**The comparison.** Apple, JPMorgan, Pfizer, Coca-Cola, Ford, and three never used before: Nike, Delta Air Lines,
+Verizon. Old and new code at the same time, 3 reports each, 48 in all. No web search. A risk topic is found by
+a fixed word list and counts for a company when at least 2 of its 3 reports have it.
+
+**Keep it only if** all of this holds:
+
+- JPMorgan names credit losses and Pfizer falling COVID-19 sales in at least 2 of 3 new reports;
+- over all companies, more topics are gained than lost;
+- supported quotes per report do not fall by more than 0.25, and the supported share of quotes and of
+  numbers does not fall by more than 0.05;
+- no more reports are degraded, and every report ends inside 150 seconds.
+
+### P2-27 results
+
+Kept: every condition holds.
+
+| 24 old and 24 new reports | Old | New |
+|---|---|---|
+| JPMorgan names credit losses | 0 of 3 | 3 of 3 |
+| Pfizer names COVID-19 products | 0 of 3 | 3 of 3 |
+| Topics gained and lost, 8 companies | | 12 gained, 8 lost |
+| Supported quotes per report | 4.25 | 4.54 |
+| Share of quotes supported | 102 of 108 (0.94) | 109 of 116 (0.94) |
+| Share of numbers supported | 374 of 375 | 398 of 398 |
+| Figures per report | 15.6 | 16.6 |
+| Degraded | 0 | 0 |
+| Time, median and longest | 18 s, 32 s | 20 s, 36 s |
+
+Lost topics: Apple falling demand and liquidity, JPMorgan reputation, Ford labor and legal, Nike climate, labor and
+legal. Apple gained little: none of its quotes came from the new block. The topics come from a word list, so
+they are a rough count. Details: `evaluation/results/risk_passages.md`.
+
+Pull request 32 is live as `e5bed02`: every check on main passed, one normal push, first report for Target in
+39 s, not degraded, not a saved sample. It is the new safe version.

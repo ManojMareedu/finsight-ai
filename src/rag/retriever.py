@@ -46,9 +46,11 @@ def fuse(*orders: Sequence[int]) -> list[int]:
     return sorted(score, key=lambda i: -score[i])
 
 
-def retrieve_context(query: str, company: Optional[str] = None) -> List[Document]:
+def retrieve_context(
+    query: str, company: Optional[str] = None, section: Optional[str] = None
+) -> List[Document]:
     """The TOP_K chunks that match the query best, by meaning (exact cosine similarity)
-    and by its words (BM25) together.
+    and by its words (BM25) together. `section` limits the search to one 10-K item.
 
     Chroma only stores the chunks here. Its approximate index lost passages that are
     there to be found and gave different answers from one build to the next, and one
@@ -56,11 +58,15 @@ def retrieve_context(query: str, company: Optional[str] = None) -> List[Document
     """
     # ponytail: reads every chunk of the company per query; keep them in memory if the
     # read ever shows up beside the model calls.
+    wanted: list[Any] = [{"company": company}] if company else []
+    if section:
+        wanted.append({"section": section})
+    where = {"$and": wanted} if len(wanted) > 1 else (wanted[0] if wanted else None)
     got = (
         get_chroma_client()
         .get_or_create_collection("financial_filings")
         .get(
-            where={"company": company} if company else None,
+            where=cast(Any, where),
             include=cast(Any, ["documents", "metadatas", "embeddings"]),
         )
     )

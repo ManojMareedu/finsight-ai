@@ -15,7 +15,9 @@ def _run(monkeypatch, found):
     monkeypatch.setattr(fa, "get_chroma_client", lambda: client)
     monkeypatch.setattr(fa, "resolve_ticker", lambda *_: "X")
 
-    def search(query, company):
+    def search(query, company, section=None):
+        if section:
+            return [SimpleNamespace(page_content=text) for text in found("section " + section)]
         topic = next(t for t in ("revenue", "risk", "competitive", "outlook") if t in query)
         return [SimpleNamespace(page_content=text) for text in found(topic)]
 
@@ -59,3 +61,29 @@ def test_the_risk_step_reads_the_risk_passages(monkeypatch, risk_context, used):
     )
     text = prompts[0][0]["content"]
     assert used in text and ("REPORT TEXT" in text) == (used == "REPORT TEXT")
+
+
+def test_the_risk_step_also_gets_what_got_worse_this_year(monkeypatch):
+    # Two passages of Management's Discussion that the risk search did not already find.
+    found = {"risk": ["r0", "m0"], "section 7": ["m0", "m1", "m2", "m3"]}
+    out = _run(monkeypatch, lambda topic: found.get(topic, []))
+    assert out["risk_context"] == ["r0", "m0"]
+    assert out["discussion_context"] == ["m1", "m2"]
+
+
+def test_the_two_blocks_have_their_own_space(monkeypatch):
+    prompts = []
+    monkeypatch.setattr(ra, "chat", lambda messages, **_: prompts.append(messages) or "[]")
+    state = {"company_name": "X", "risk_context": ["R" * 9000], "discussion_context": ["M" * 9000]}
+    ra.risk_agent(state)
+    text = prompts[0][0]["content"]
+    assert (text.count("R" * 4000), text.count("M" * 2000)) == (1, 1)
+    assert "R" * 4001 not in text and "M" * 2001 not in text
+    assert text.count("<<<UNTRUSTED DATA") == text.count("<<<END UNTRUSTED DATA>>>") == 2
+
+
+def test_a_filing_without_a_discussion_has_no_empty_block(monkeypatch):
+    prompts = []
+    monkeypatch.setattr(ra, "chat", lambda messages, **_: prompts.append(messages) or "[]")
+    ra.risk_agent({"company_name": "X", "risk_context": ["R"], "discussion_context": []})
+    assert "Management's Discussion" not in prompts[0][0]["content"]

@@ -14,7 +14,7 @@ PR 25 and has been live since 2026-12-29.
 
 Done 2026-12-30: 0.92 in the top 8, from 0.52. Table and limits: README, Evaluation; WORKLOG.
 
-Next candidates: web search (P1-32), narrow risks (P2-27), signal stability (P1-26), a test
+Next candidates: web search (P1-32), signal stability (P1-26), a test
 on more companies, dependency projects (P2-8, P2-21, P2-22), new features (P2-5), a page redesign.
 
 ---
@@ -242,9 +242,9 @@ Fixed ones are checked off in place.
   `tavily` package is not in the lock, so a key alone would not switch it on. The second research pass
   needs web results, so it never runs. And the risk step's 4,000 characters are already full of filing
   text, so web text would be cut off. Decide: finish it, or remove it and its claims in the README.
-- [ ] **P2-27 · Risks can be narrow.** JPMorgan's now lean on liquidity and lost credit losses; Pfizer's
-  miss its falling COVID-19 sales. Try more room than 4,000 characters, and two risk passages from
-  Management's Discussion. Reports also quote fewer figures than before (14 per report, from 20).
+- [x] **P2-27 · Risks can be narrow.** DONE 2026-12-30: 2 passages of Management's Discussion about what got
+  worse (`risk_passages.md`). JPMorgan names credit losses again and Pfizer its COVID-19 sales. Some topics
+  went away in return (12 gained, 8 lost over 8 companies): the model writes 3 to 6 risks whatever it reads.
 - [ ] **P1-31 · Questions in a visitor's own words.** The 50 were written from the passages and share
   words with them. Write a second set that does not, to see what keyword search is really worth.
 - [ ] **P2-25 · Sections of Citigroup, Wells Fargo and GE.** Wells Fargo keeps most text in a separate

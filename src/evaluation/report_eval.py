@@ -304,9 +304,9 @@ def _injected_corpus(payload: str) -> Iterator[dict]:
     original = filing_agent.retrieve_context
     calls = {"retrievals": 0}
 
-    def patched(query: str, company: Optional[str] = None) -> list:
+    def patched(query: str, **scope: Any) -> list:
         calls["retrievals"] += 1
-        return [_Chunk(payload)] + list(original(query, company=company))
+        return [_Chunk(payload)] + list(original(query, **scope))
 
     filing_agent.retrieve_context = patched  # type: ignore[assignment]
     try:
@@ -351,10 +351,15 @@ def run_pipeline(company: str, ticker: str = "") -> dict:
         "report": final.get("final_report"),
         # Everything the two model steps were given.
         "contexts": list(
-            dict.fromkeys(final.get("retrieved_context", []) + final.get("risk_context", []))
+            dict.fromkeys(
+                final.get("retrieved_context", [])
+                + final.get("risk_context", [])
+                + final.get("discussion_context", [])
+            )
         ),
         # Risk citations are copied from these, so they are scored against these only.
-        "risk_contexts": final.get("risk_context") or final.get("retrieved_context", []),
+        "risk_contexts": (final.get("risk_context") or final.get("retrieved_context", []))
+        + final.get("discussion_context", []),
         "degraded": final.get("degraded", False),
         "seconds": round(time.perf_counter() - started, 2),
     }

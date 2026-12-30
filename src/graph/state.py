@@ -16,6 +16,7 @@ class DueDiligenceState(TypedDict):
     filing_chunks: List[str]
     retrieved_context: List[str]
     risk_context: List[str]  # passages of the risk search, for the risk step
+    discussion_context: List[str]  # what got worse, from Management's Discussion (Item 7)
 
     # Risk agent outputs
     identified_risks: List[dict]
