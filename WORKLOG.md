@@ -1001,3 +1001,25 @@ fails if that does not work. `tests/test_embedding_model.py` keeps those build s
 **Alerts.** #10, #15, #16 and #17 were dismissed on GitHub because the weak code is not used. #25
 (pillow) stays open until a fix is released. `TODO.md` lists the LangChain group as one later
 project, and ragas and datasets as separate upgrades, because they can move evaluation scores.
+
+## 2026-12-30 - sentence-transformers 5.6.0
+
+Upgraded alone, from 3.3.1, to close critical alert #18. `make lock` changed that one line and no
+other package. The image was built with an empty cache and all 307 tests passed inside it.
+
+Retrieval on the same 50 questions, with the index built from scratch each time, in the x86-64
+image with every other package the same:
+
+| Version | Evidence in the index | Found in the top 8 | MRR |
+|---|---|---|---|
+| 3.3.1, build 1 | 0.72 | 0.48 | 0.262 |
+| 3.3.1, build 2 | 0.72 | 0.50 | 0.282 |
+| 5.6.0, build 1 | 0.72 | 0.50 | 0.264 |
+| 5.6.0, build 2 | 0.72 | 0.48 | 0.262 |
+| 5.6.0, build 3 | 0.72 | 0.48 | 0.261 |
+
+No worse: all inside the known range of 0.48 to 0.52. The reason is simple: for the 50 questions
+and 233 filing chunks compared directly, both versions give exactly the same vectors. The small
+differences come from the approximate index, as before. The baseline was not changed.
+
+One Pfizer report in the new container, with Hugging Face blocked: 27 s, not degraded.
