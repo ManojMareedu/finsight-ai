@@ -121,6 +121,14 @@ def generate_pdf(report: DueDiligenceReport, saved_from: str | None = None) -> b
     for dev in report.recent_developments:
         story.append(Paragraph(f"• {_esc(dev)}", styles["Normal"]))
 
+    if report.web_sources:
+        story.append(Spacer(1, 4 * mm))
+        story.append(Paragraph("Web sources, not from the SEC filing", styles["Heading2"]))
+        for page in report.web_sources:
+            href = _esc(page.url, {'"': "&quot;"})
+            link = f'<link href="{href}" color="blue">{_esc(page.title or page.url)}</link>'
+            story.append(Paragraph(f"[W{page.number}] {link}", styles["Normal"]))
+
     # Disclaimer
     story.append(Spacer(1, 8 * mm))
     if report.synthesis_model:

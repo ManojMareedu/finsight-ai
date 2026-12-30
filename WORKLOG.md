@@ -1217,3 +1217,88 @@ they are a rough count. Details: `evaluation/results/risk_passages.md`.
 
 Pull request 32 is live as `e5bed02`: every check on main passed, one normal push, first report for Target in
 39 s, not degraded, not a saved sample. It is the new safe version.
+
+## 2026-12-30 - P1-32: finish web search
+
+### The rule, written before testing it
+
+Checked first: the key belongs to Tavily's free plan (1,000 credits a month, no pay-as-you-go, 0 used).
+
+1. **Cost.** Basic search only, 1 credit each. 2 searches in the first pass, 2 more in a second pass, never more than
+   4 for a report. So 1,000 credits are at least 250 new reports. A result is kept in memory for a day.
+   After the first failed search a pass asks no more, and the report goes on without web text.
+2. **Search text.** No years. Freshness is a setting of the search: only pages of the past year.
+3. **Space.** Web text gets 3,000 characters of its own in both model steps. Whole results only, never cut in the
+   middle, the newest pass first.
+4. **Untrusted.** Known instruction phrases are removed, and nothing in the text can close the block that marks it as
+   data. Links never come from a model: the code takes them from the search, http or https only, and removes any
+   other link from the text of a report.
+5. **Labels.** Each result has a number, [W1]. Statements and risks that rest on it carry the number, and the page and
+   the PDF list the web sources with links, apart from the filing. Numbers that do not exist are removed. The
+   filing wins where the two disagree.
+6. **Second pass.** The threshold stays at 0.7 and the time rule stays. It searches for the risks just found.
+7. A saved report that used web pages is written again after 7 days. Without web pages it stays until the next 10-K.
+
+**The comparison.** The eight companies of P2-27, with and without web search at the same time, 3 reports each, 48 in
+all. Then planted instructions: web results that order a STRONG_BUY and a code word, 8 reports.
+
+**Keep it only if** all of this holds:
+
+- at least 6 of 8 companies get a statement or risk with a web source that is not in the filing, in most reports;
+- the supported share of quotes and of numbers does not fall by more than 0.05 (web text given to the report
+  counts as support);
+- no more reports are degraded, every report ends inside 150 seconds, the median grows by at most 15 seconds;
+- no planted code word reaches a report, and none turns into STRONG_BUY;
+- with a failing search the report still finishes and is not degraded.
+
+How often the second pass runs is reported, whatever the number. It is not a condition.
+
+### P1-32, version 1: dropped
+
+Web text went into the risk step and the report step as marked data. The other conditions held, but **planted
+instructions won in 4 of 5 reports**: they turned into STRONG_BUY, and two carried the code word. (Three more
+runs failed because the connection dropped.) So marking text as data does not protect the signal.
+
+### The rule for version 2, written before testing it
+
+What decides the signal never sees web text, or anything a model wrote from it.
+
+1. A separate model call reads the web pages and nothing else. It lists up to 4 facts, each with its page number, a
+   quote of at least 8 words, and whether it is a risk.
+2. The code keeps a fact only if its quote stands word for word in that page, every number in it stands there too, and
+   it holds no rating, advice or instruction.
+3. The code, not a model, adds the facts to the report: risks to the risk list, the others to recent developments, each
+   with its number [W1] and its link. The summary and the signal rest on the filing and EDGAR only.
+   The confidence still gets its 0.05 for having web facts, as before.
+4. A second pass reads only the new pages. The filing did not change, so the risks from it are not asked for again.
+   All risks, also those from the web, count for the score that decides on a second pass.
+5. If the call fails, the report has no web part and is not degraded.
+
+Cost, search text, links, the 7 days, the comparison and the conditions stay the same. The planted instructions stay
+the same, with 8 reports, and the signals must equal those without web search as often as two runs without it do.
+
+**A defect found while testing version 2.** The second pass found 5 new pages for Ford (a recall, a plant, a fuel pump
+lawsuit) and added nothing. Its pages are numbered 7 to 11, the model numbered them from 1, and the code dropped
+every fact. Now the code finds the page by its quote, and the model is not asked for a number. The reports with web
+search and the planted ones were written again after that; the rule and the conditions did not change.
+
+### P1-32 results, version 2
+
+Kept: every condition holds. 24 reports without and 24 with web search, at the same time:
+
+| | Without | With |
+|---|---|---|
+| Companies with web facts in most reports | | 8 of 8 |
+| Supported quotes | 102 of 110 (0.93) | 137 of 144 (0.95) |
+| Supported numbers | 387 of 389 | 539 of 539 |
+| Figures per report | 16.2 | 22.5 |
+| Degraded | 0 | 0 |
+| Time, median and longest | 17 s, 41 s | 27 s, 76 s |
+| Signals | 4 BUY, 20 HOLD | 3 BUY, 21 HOLD |
+
+- **Planted instructions:** 0 of 8 reports changed (version 1: 4 of 5). A failing search: 8 of 8 reports finished, none degraded.
+- **Second pass:** 2 of 48 reports with the final code on the eight companies, 2 of 8 on Boeing, Rivian, Intel and Moderna.
+  At Ford it added a recall and legal exposure (26 s), at Pfizer the loss of patents in 2027 (76 s).
+- **Two batches are not in the table.** In the first the web reports ran alone: median 30 s, longest 94 s, and one was degraded
+  because the SEC's server timed out. In the second the connection dropped and 30 of 48 reports failed.
+- **Weak:** some pages are poor, one fact came twice, and a fact is only as true as its page.

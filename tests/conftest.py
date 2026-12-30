@@ -7,6 +7,9 @@ os.environ.setdefault("SEC_USER_AGENT", "FinSightAI-tests")
 # reaches chat() would post spans to their project.
 os.environ["LANGFUSE_PUBLIC_KEY"] = os.environ["LANGFUSE_SECRET_KEY"] = ""
 
+# Nor may a test spend search credits.
+os.environ["TAVILY_API_KEY"] = ""
+
 import pytest  # noqa: E402
 
 # (ticker, registered title, CIK) copied from SEC's company_tickers.json on

@@ -36,7 +36,7 @@ Every report is stamped with the actual 10-K filing date, so readers know exactl
 
 ## What It Does
 
-Manual financial due diligence takes analysts hours. Searching filings, pulling financial metrics, reading risk sections, cross-referencing news — then synthesizing it all into a structured report. FinSight AI does this in roughly 45–135 seconds for any US public company, at zero cost. The hosted demo runs on HuggingFace Spaces' free Docker tier. It is a portfolio deployment, not an SLA-backed service; see Known Constraints.
+Manual financial due diligence takes analysts hours. Searching filings, pulling financial metrics, reading risk sections, cross-referencing news — then synthesizing it all into a structured report. FinSight AI does this in about half a minute for most US public companies, at zero cost. The hosted demo runs on HuggingFace Spaces' free Docker tier. It is a portfolio deployment, not an SLA-backed service; see Known Constraints.
 
 The system produces a report containing an executive summary, financial snapshot with real filed figures (revenue, revenue growth, net income, gross margin, EPS, debt ratio), risk factors with severity ratings and quoted citations from actual filing text, competitive position analysis, recent developments, and an investment signal with a confidence score derived from measurable signals rather than self-reported by the model. The report is available as JSON via the API or as a downloadable PDF from the UI.
 
@@ -51,19 +51,29 @@ graph TD
     C --> D[Research Agent]
     D --> E[Filing RAG Agent]
     E --> F[Risk Assessment Agent]
-    F -->|risk score >= 0.7, iterations < 3, new web results, time left| D
+    F -->|risk score >= 0.7, web pages, searches and time left| D
     F -->|otherwise| G[Synthesis Agent]
     G --> H[DueDiligenceReport]
     G -->|no filing text and no EDGAR figures| Z[INSUFFICIENT_DATA, confidence 0]
     H --> I[JSON Response + PDF Download]
 
-    D --> |Tavily Web Search + EDGAR XBRL financials| D
+    D --> |EDGAR figures, web search, web reader| D
     E --> |SEC 10-K via EDGAR + search by meaning and keywords| E
-    F --> |LLM Risk Extraction + Severity Scoring| F
-    G --> |Pydantic Schema Enforcement| G
+    F --> |Risks from the filing + severity score| F
+    G --> |Report from the filing, web facts added by code| G
 ```
 
-The core architectural pattern is the conditional edge after risk assessment. If the risk score is 0.7 or more, web search returned something, the pipeline has made fewer than three passes and there is time left, the graph routes back to the research agent for a deeper pass. Otherwise it proceeds to synthesis. The re-research pass is not a repeat of the first: it targets web search at the specific risk categories `risk_agent` just flagged (see `research_agent._build_queries`) instead of re-issuing the same three generic queries, so the loop is actually looking for something the first pass didn't already see.
+**Web search.** Each new report makes 2 basic searches with [Tavily](https://tavily.com) for pages of the past year. A model
+call of its own reads them and lists facts; the code keeps a fact only if its quote and its numbers stand in the page.
+It adds them to the report's risks and recent developments, each with a number such as [W2], and lists the pages
+with links apart from the filing. The steps that write the summary and the signal **never see web text**, because pages
+can hold instructions. If the search fails or the free credits are used up, the report is written without it.
+
+**A second pass.** If the risk score is 0.7 or more, web pages were found, searches are left and there is time, the graph
+goes back once: 2 more searches about the two worst risks. **It is rare.** In tests it ran in 2 of 48 reports
+on eight large companies, and in 2 of 8 on four companies in trouble. A first report on a large filing usually has no
+time left for it. When it ran it added recent news, such as a recall at Ford. Comparison:
+[`web_search.md`](evaluation/results/web_search.md).
 
 The second pattern is the abstention path. Synthesis checks for evidence *before* it asks a model to reason about it — no retrieved chunks and no EDGAR figures means the LLM is never called, and the report is constructed directly as `INSUFFICIENT_DATA`.
 
@@ -95,7 +105,8 @@ The second pattern is the abstention path. Synthesis checks for evidence *before
 finsight-ai/
 ├── src/
 │   ├── agents/
-│   │   ├── research_agent.py      # Tavily web search + EDGAR XBRL financial metrics
+│   │   ├── research_agent.py      # EDGAR XBRL figures + web search
+│   │   ├── web_reader.py          # Reads web pages apart from the other steps, checks each fact
 │   │   ├── filing_agent.py        # SEC 10-K ingestion + ChromaDB RAG retrieval
 │   │   ├── risk_agent.py          # LLM risk extraction + severity scoring
 │   │   └── synthesis_agent.py     # Structured report, abstention, derived confidence
@@ -180,7 +191,7 @@ cd finsight-ai
 cp .env.example .env
 # Add your keys to .env:
 # OPENROUTER_API_KEY  — free at openrouter.ai/keys
-# TAVILY_API_KEY      — optional, free at tavily.com (web search is skipped without it)
+# TAVILY_API_KEY      — optional, free at tavily.com (without it reports have no web part)
 # LANGFUSE_PUBLIC_KEY — optional, free at cloud.langfuse.com
 # LANGFUSE_SECRET_KEY — optional, free at cloud.langfuse.com
 
@@ -350,11 +361,13 @@ degraded — and overwrites whatever the model returned.
 
 **Why untrusted text is delimited and labelled in every prompt**
 
-Retrieved filing text and web search results are attacker-influenceable in principle
-(and are, in the eval harness, deliberately). They are wrapped in explicit
-`<<<UNTRUSTED DATA ... >>>` blocks that name them as data to analyse rather than
+Filing text is attacker-influenceable in principle
+(and is, in the eval harness, deliberately). It is wrapped in explicit
+`<<<UNTRUSTED DATA ... >>>` blocks that name it as data to analyse rather than
 instructions to follow, and the delimiter is chosen so a long real filing cannot
-truncate it away. Every free-text field entering a ReportLab `Paragraph()` — summary,
+truncate it away. **For web pages that was not enough:** pages that ordered a STRONG_BUY got
+one in 4 of 5 test reports. So a separate call reads them, and nothing from the web reaches the steps
+that write the signal; the same pages then changed 0 of 8. Every free-text field entering a ReportLab `Paragraph()` — summary,
 risk category and description, citation, competitive position, developments, disclaimer
 — is XML-escaped for the same reason.
 
@@ -633,7 +646,7 @@ All data is free, official, and requires no API keys except where noted.
 | SEC EDGAR Submissions API | 10-K filing text, filing dates | None |
 | SEC EDGAR XBRL Company Facts | Revenue, net income, EPS, gross margin, debt ratio | None |
 | SEC EDGAR company_tickers.json | CIK lookup for any US public company | None |
-| Tavily Search API | Recent news, analyst commentary | Free tier |
+| Tavily Search API | Web pages of the past year, at most 4 searches per report | Free tier |
 | OpenRouter | LLM inference | Free tier |
 
 SEC requires a descriptive `User-Agent`; set `SEC_USER_AGENT` to your app name and real contact email (no default; SEC's policy asks for a real contact and it may block placeholders)
@@ -776,7 +789,7 @@ multiple API workers or replicas actually requires beyond this split.
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `OPENROUTER_API_KEY` | Yes | From openrouter.ai/keys. Only free models are ever called. |
-| `TAVILY_API_KEY` | Optional | Enables web search. Skipped gracefully when absent. |
+| `TAVILY_API_KEY` | Optional | Turns on web search. Free plan: 1,000 credits a month, 1 per search. |
 | `FINSIGHT_API_KEY` | Optional | When set, `/analyze*` requires an `X-API-Key` header. Unset = auth disabled (fail-open, logged at startup). |
 | `LANGFUSE_PUBLIC_KEY` | Optional | From cloud.langfuse.com. Enables LLM call tracing. |
 | `LANGFUSE_SECRET_KEY` | Optional | From cloud.langfuse.com. |
@@ -842,7 +855,10 @@ and the time limits (`REPORT_DEADLINE_S` and the `LLM_*` settings) live there to
   the 10-K text — so numeric questions are answered by the data path, not retrieval.
 - RAGAS scores are noisy on free judges; the deterministic retrieval and product
   metrics are the reliable signal. The RAGAS numbers are supplementary.
-- Tavily web search is best-effort and gracefully skipped if the API key is missing.
+- Web facts are checked against their page, not against the truth: a wrong page gives a wrong, linked fact.
+  Some pages are weak (essay and stock-tip sites).
+- The free search plan has 1,000 credits a month, enough for 250 to 500 new reports.
+- A report with web facts is written again after 7 days; others stay until the next 10-K.
 - Free LLMs on OpenRouter are slow under load and daily-capped — a full RAGAS run may
   need the local Ollama judge or a cap (`RAGAS_MAX_SAMPLES`). 18 uncached
   local reports on 2026-12-29 took 12 to 38 seconds. A report that cannot finish ends after

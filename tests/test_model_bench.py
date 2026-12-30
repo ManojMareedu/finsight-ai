@@ -1,14 +1,15 @@
-from src.evaluation.model_bench import quote_in_filing, table
+from src.evaluation.model_bench import table
+from src.utils.quotes import quote_in_text
 
 FILING = ["The Company's operations could be harmed by rising interest rates and weaker demand."]
 
 
 def test_only_words_really_in_the_filing_count_as_a_quote():
     copied = "Item 1A: operations could be harmed by rising interest rates and weaker demand"
-    assert quote_in_filing(copied, FILING)
+    assert quote_in_text(copied, FILING)
     reworded = "Item 1A: rising interest rates and weaker demand could harm the operations badly"
-    assert not quote_in_filing(reworded, FILING)
-    assert not quote_in_filing("SEC 10-K", FILING)
+    assert not quote_in_text(reworded, FILING)
+    assert not quote_in_text("SEC 10-K", FILING)
 
 
 def test_failures_stay_in_the_table():

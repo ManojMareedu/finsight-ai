@@ -44,7 +44,15 @@ def _report(key_metrics, disclaimer="LLM rewrote this and it should not stick"):
 def _state(**overrides):
     state = {
         "company_name": "Apple",
-        "web_search_results": ["some web context"],
+        "web_search_results": [
+            {
+                "n": 1,
+                "pass": 1,
+                "title": "t",
+                "url": "https://x.example",
+                "text": "some web context",
+            }
+        ],
         "retrieved_context": ["chunk 1", "chunk 2"],
         "identified_risks": [],
         "financial_metrics": {"revenue": "$391.00B", "eps": "$6.13"},

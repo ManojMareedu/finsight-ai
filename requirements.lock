@@ -151,6 +151,7 @@ sqlalchemy==2.1.10
 starlette==1.10.0
 streamlit==1.68.0
 sympy==1.14.0
+tavily-python==0.8.5
 tenacity==9.2.1
 threadpoolctl==3.8.0
 tiktoken==0.14.0

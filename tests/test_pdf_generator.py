@@ -77,3 +77,11 @@ def test_the_signal_is_labelled_experimental_before_anything_else_is_said():
         "real outcomes. Not investment advice."
     )
     assert text.index("Signal:") < text.index(note) < text.index("Executive Summary")
+
+
+def test_web_sources_are_links_in_the_pdf():
+    report = _hostile_report()
+    url = 'https://x.example/?a="1"&b=2'
+    page = {"number": 1, "title": HOSTILE, "url": url}
+    report = DueDiligenceReport.model_validate(report.model_dump() | {"web_sources": [page]})
+    assert b"/URI (https://x.example/?a" in generate_pdf(report)

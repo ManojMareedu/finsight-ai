@@ -7,6 +7,7 @@ clock: it's keyed on the 10-K filing date, so a fresh filing invalidates the
 entry instead of it going stale on a timer (or serving forever)."""
 
 import collections
+import datetime
 
 import fastapi
 import pytest
@@ -140,3 +141,20 @@ def test_a_refused_pair_stores_nothing_and_the_real_name_still_works(monkeypatch
     assert good.json()["report"]["company_name"] == "Alphabet Inc."
     assert good.json()["company"] == "Alphabet Inc."
     assert analysed == ["Alphabet Inc."]
+
+
+@pytest.mark.parametrize("days, sources, again", [(8, True, 2), (6, True, 1), (300, False, 1)])
+def test_a_report_with_web_pages_is_written_again_after_a_week(
+    monkeypatch, client, days, sources, again
+):
+    written = datetime.datetime.now(datetime.timezone.utc).date() - datetime.timedelta(days=days)
+    page = {"number": 1, "title": "t", "url": "https://x.example/1"}
+    report = _REPORT | {"generated_on": f"{written}", "web_sources": [page] if sources else []}
+    calls = []
+    monkeypatch.setattr(
+        analyze_module.workflow, "invoke", lambda s: calls.append(1) or {"final_report": report}
+    )
+    monkeypatch.setattr(analyze_module, "get_latest_10k_date", lambda cik: "2024-01-01")
+    for _ in range(2):
+        assert client.post("/analyze", json={"company_name": "Apple"}).status_code == 200
+    assert len(calls) == again

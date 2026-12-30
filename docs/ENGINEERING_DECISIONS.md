@@ -20,14 +20,14 @@ measurement, the numbers come from the benchmark harness
 - **Alternatives:** (a) a plain function pipeline; (b) LangChain `SequentialChain`;
   (c) a hand-rolled state machine; (d) LangGraph.
 - **Chosen:** LangGraph `StateGraph` with a conditional edge after risk assessment
-  (`src/graph/workflow.py`): `risk_score >= 0.7 and iterations < 3` (plus web results and time left) routes back to
+  (`src/graph/workflow.py`): `risk_score >= 0.7` (plus web pages, searches and time left) routes back to
   research, otherwise proceeds to synthesis.
 - **Tradeoffs:** LangGraph adds a dependency and a small learning curve versus a
   bare function pipeline. In return we get explicit nodes/edges, typed state, and
   first-class conditional cycles.
 - **Evidence / why:** A linear chain cannot express "re-research if risk is high
   and we haven't looped too many times" without ad-hoc control flow. The bounded
-  loop (`iterations < 3`) is the one piece of genuine agentic control in the
+  loop (at most 4 searches) is the one piece of genuine agentic control in the
   system, and LangGraph models it declaratively and testably.
 
 ## 2. Multi-agent decomposition (four single-responsibility agents)
@@ -87,7 +87,7 @@ measurement, the numbers come from the benchmark harness
 
 - **Problem:** Free external services (Tavily, LLM router, Langfuse, even EDGAR)
   fail intermittently.
-- **Chosen:** every external call is wrapped: Tavily is skipped if unkeyed, LLM
+- **Chosen:** every external call is wrapped: web search is skipped without a key or credits, LLM
   failures are retried then surfaced, Langfuse tracing is best-effort, EDGAR
   fetch errors downgrade to an empty result. The pipeline logs and continues.
 - **Tradeoffs:** more defensive code; partial results are possible.

@@ -32,6 +32,7 @@ torch==2.15.0
 # Data sources — yfinance removed, using EDGAR directly
 requests==2.34.2
 beautifulsoup4==4.12.3
+tavily-python==0.8.5
 
 # Evaluation
 ragas==0.2.6

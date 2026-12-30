@@ -52,3 +52,11 @@ def test_the_signal_is_labelled_experimental_right_beside_it(monkeypatch):
     texts = [text for _, text in _render(report, monkeypatch)]
     signal = next(i for i, text in enumerate(texts) if "BUY" in text)
     assert NOTE in texts[signal + 1], "nothing may come between the signal and its warning"
+
+
+def test_web_sources_are_listed_apart_and_cannot_break_out_of_their_link(monkeypatch):
+    page = {"number": 2, "title": "a](https://evil.example) *b*", "url": "https://x.example/a_(b)"}
+    calls = _render({"web_sources": [page]}, monkeypatch)
+    line = next(text for _, text in calls if "x.example" in text)
+    assert r"\[W2\]" in line and "(https://x.example/a_%28b%29)" in line and "a](" not in line
+    assert any("not from the SEC filing" in text for _, text in calls)
