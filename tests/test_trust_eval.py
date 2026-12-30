@@ -207,9 +207,10 @@ def test_accepting_retrieval_dates_every_part_and_changes_no_other_score():
 def test_the_committed_result_says_which_parts_are_old():
     for path in (t.LATEST_PATH, t.BASELINE_PATH):
         result = json.load(open(path))
-        assert result["label"] != "before-fix" and result["timestamp"].startswith("2026-12-29")
+        day = result["timestamp"][:10]
+        assert result["label"].startswith(f"retrieval {day};") and day > "2026-12-10"
     md = open(t.LATEST_PATH.replace(".json", ".md")).read()
-    assert "retrieval 2026-12-29" in md.splitlines()[0]
+    assert f"retrieval {day}" in md.splitlines()[0]
     for heading in ("## By 10-K section", "## Why weak items failed", "## Ten worst questions"):
         line = next(x for x in md.splitlines() if x.startswith(heading))
         assert "2026-12-10" in line
