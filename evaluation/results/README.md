@@ -20,10 +20,10 @@ golden set is generated from XBRL company facts, so two runs are comparable.
 ```bash
 # one-off: pin the corpus (only when rolling it forward) and ingest it
 python -m src.evaluation.dataset pin
-CHROMA_PERSIST_DIR=./data/chroma_eval python -m src.evaluation.dataset ingest
+CHROMA_PERSIST_DIR=./data/chroma_eval_sections python -m src.evaluation.dataset ingest
 
 # product evaluation — the metrics that gate CI
-CHROMA_PERSIST_DIR=./data/chroma_eval python -m src.evaluation.report_eval --companies 5 --runs 3
+CHROMA_PERSIST_DIR=./data/chroma_eval_sections python -m src.evaluation.report_eval --companies 5 --runs 3
 
 # retrieval + RAGAS benchmark
 make benchmark                               # OpenRouter judge (needs OPENROUTER_API_KEY)
@@ -33,7 +33,7 @@ RAGAS_JUDGE_PROVIDER=ollama make benchmark   # fully local, unlimited (needs Oll
 python -m src.evaluation.dataset check
 
 # trust evaluation (needs OPENROUTER_API_KEY; Langfuse keys optional)
-CHROMA_PERSIST_DIR=./data/chroma_eval python -m src.evaluation.dataset ingest
+CHROMA_PERSIST_DIR=./data/chroma_eval_sections python -m src.evaluation.dataset ingest
 python -m src.evaluation.trust_eval judge-check --judges openrouter:<model>:free,...
 make trust-eval                      # ~650 free requests, ~45 min at 20 req/min
 python -m src.evaluation.trust_eval compare evaluation/results/trust_eval_before_fix.json evaluation/results/trust_eval_latest.json

@@ -368,10 +368,8 @@ def _fetch_submissions_json(cik: str) -> Optional[dict]:
         return None
 
 
-def get_latest_10k_text(cik: str, max_chars: int = 50000) -> str:
-    """
-    Download and clean the most recent 10-K filing from SEC EDGAR.
-    """
+def get_latest_10k_html(cik: str) -> str:
+    """The most recent 10-K from SEC EDGAR, as filed; empty if there is none."""
     data = _fetch_submissions_json(cik)
     if data is None:
         return ""
@@ -398,12 +396,8 @@ def get_latest_10k_text(cik: str, max_chars: int = 50000) -> str:
             logger.warning(f"Failed to download filing {filing_url}: {e}")
             return ""
 
-        cleaned = _clean_filing_text(raw)
-        logger.info(
-            f"10-K fetched for CIK {cik}: "
-            f"{len(raw):,} raw chars -> {len(cleaned):,} cleaned chars"
-        )
-        return cleaned[:max_chars]
+        logger.info(f"10-K fetched for CIK {cik}: {len(raw):,} raw chars")
+        return str(raw)
 
     logger.warning(f"No 10-K filing found for CIK {cik}")
     return ""

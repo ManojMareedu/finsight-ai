@@ -36,7 +36,7 @@ jobs:
       HAS_MODEL_KEY: ${{ secrets.OPENROUTER_API_KEY != '' }}
       # SEC requires a real contact; set the repository variable SEC_USER_AGENT.
       SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
-      CHROMA_PERSIST_DIR: ./data/chroma_eval
+      CHROMA_PERSIST_DIR: ./data/chroma_eval_sections
 
     steps:
       - name: Checkout

@@ -30,7 +30,6 @@ import requests
 
 from src.utils.config import EMBEDDING_MODEL
 from src.utils.data_fetchers import (
-    _clean_filing_text,
     _edgar_headers,
     _fmt_large,
     _throttle_edgar,
@@ -45,9 +44,6 @@ HERE = os.path.dirname(__file__)
 SNAPSHOT_PATH = os.path.join(HERE, "snapshot.json")
 GOLDEN_PATH = os.path.join(HERE, "golden_dataset.json")
 MANUAL_PATH = os.path.join(HERE, "manual_items.json")
-
-# Same cap as production ingestion (src/rag/ingestion.py).
-MAX_FILING_CHARS = 150000
 
 # Forms accepted as "the annual report" when pinning. Numeric labels are only
 # generated from 10-K, because get_financials_from_edgar filters XBRL facts to
@@ -206,7 +202,6 @@ def pin_filings() -> dict:
     return {
         "pinned_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "embedding_model": EMBEDDING_MODEL,
-        "max_filing_chars": MAX_FILING_CHARS,
         "companies": entries,
     }
 
@@ -471,7 +466,7 @@ def ingest_snapshot(chroma_dir: str) -> int:
     import chromadb
 
     from src.rag.embeddings import get_embeddings
-    from src.rag.ingestion import clean_sec_text, splitter
+    from src.rag.ingestion import filing_chunks
 
     entries = pinned_filings()
     client = chromadb.PersistentClient(path=chroma_dir)
@@ -489,18 +484,15 @@ def ingest_snapshot(chroma_dir: str) -> int:
             missing.append(entry["company"])
             continue
 
-        text = clean_sec_text(_clean_filing_text(raw)[:MAX_FILING_CHARS])
-        chunks = splitter.create_documents(
-            texts=[text],
-            metadatas=[
-                {
-                    "company": entry["company"],
-                    "ticker": entry["ticker"],
-                    "source": "SEC_10K",
-                    "cik": entry["cik"],
-                    "accession": entry["accession"],
-                }
-            ],
+        chunks = filing_chunks(
+            raw,
+            {
+                "company": entry["company"],
+                "ticker": entry["ticker"],
+                "source": "SEC_10K",
+                "cik": entry["cik"],
+                "accession": entry["accession"],
+            },
         )
         texts = [c.page_content for c in chunks]
         if not texts:
