@@ -758,10 +758,10 @@ or a factory rebuild. So a version is only safe to go back to if it still **buil
 versions that contain `requirements.lock` qualify, because it fixes every package. **Never go
 back to `c11aa08`** or anything older: it can no longer be built.
 
-The newest safe version is **`e5bed02`**, live since 2026-12-30. Before it: `c597516`. The first was `98d06eb`.
+The newest safe version is **`41e4dce`**, live since 2026-12-30. Before it: `e5bed02`. The first was `98d06eb`.
 
 ```bash
-GOOD=e5bed02      # or a later version that ran well on the Space and has requirements.lock
+GOOD=41e4dce      # or a later version that ran well on the Space and has requirements.lock
 git cat-file -e "$GOOD:requirements.lock" && echo "has a lock"
 # 1. Prove that it still builds, with an empty cache. Stop here if it does not.
 git archive "$GOOD" | docker build --no-cache --platform linux/amd64 -t rollback-test -

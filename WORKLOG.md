@@ -1366,3 +1366,28 @@ fact is left, and all 16 companies have web facts. But the replies of the reader
 
 The conditions stay. The eight new companies have now been used for building, so the final comparison has eight others:
 Costco, AbbVie, Exxon Mobil, Wells Fargo, CVS Health, RTX, General Mills, United Airlines.
+
+### Results so far
+
+**Live version.** `41e4dce` is on the Space since 2026-12-30: every check on main passed, one normal push. Two new reports
+there, neither degraded nor a saved sample: Bank of America in 65 s (42 of them to store the filing) with 3 web facts,
+Clorox in 37 s with 3. No key in the Space's log. It is the new safe version.
+
+**Old against new, 16 reports each at the same time.** Eight of the companies were new to the code.
+
+| | Old | New |
+|---|---|---|
+| Companies with a web fact | 16 of 16 | 16 of 16 |
+| Web facts, and risks among them | 56, 20 | 56, 25 |
+| Supported quotes | 82 of 87 (0.94) | 86 of 92 (0.93) |
+| Supported numbers | 324 of 327 | 317 of 320 |
+| Degraded (Exxon Mobil, both times) | 1 | 1 |
+| Time, median and longest | 29 s, 68 s | 27 s, 43 s |
+
+**Time limit of the second pass.** Timed with stand-ins for the models, no real ones. Started with 102 seconds left, reports ended after
+67 s (normal speed), 67 s (search hangs), 90 s (reading hangs) and 138 s (every model slow or hanging). With 98 seconds
+left it did not start. One more defect found: with two worst risks of the same kind a third pass could start. Now there
+are never more than two.
+
+**The day's 1,000 free model requests ran out** at 13:20 UTC, because of these test runs. Until 00:00 UTC the live demo
+showed its saved sample, marked as one. The second round and the planted pages had to wait for the next day.
