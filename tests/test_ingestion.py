@@ -128,8 +128,8 @@ def _long_filing(headings=True):
 
 def test_a_section_is_stored_past_the_old_150000_character_cap():
     chunks = ingestion_module.filing_chunks(_long_filing(), {"company": "X"})
-    assert "Risk number 5999 " in chunks[-1].page_content
-    assert {c.metadata["section"] for c in chunks} == {"1A"}
+    assert any("Risk number 5999 " in c.page_content for c in chunks)
+    assert chunks[0].metadata["section"] == "1A"
     assert {c.metadata["company"] for c in chunks} == {"X"}
 
 
@@ -138,3 +138,12 @@ def test_a_filing_that_cannot_be_split_keeps_its_first_150000_characters(caplog)
     text = " ".join(c.page_content for c in chunks)
     assert "Risk number 0 " in text and "Risk number 5999 " not in text
     assert "could not be split" in caplog.text
+
+
+def test_a_filing_missing_a_main_section_also_keeps_the_rest_of_its_text():
+    """Never less than before: Wells Fargo's 10-K has only Item 1 under its own heading."""
+    raw = _long_filing().replace("</body>", "<p>Unlabelled words about the competition.</p></body>")
+    chunks = ingestion_module.filing_chunks(raw, {"company": "X"})
+    rest = [c.page_content for c in chunks if c.metadata["section"] == ""]
+    assert "Unlabelled words about the competition." in " ".join(rest)
+    assert "Risk number 10 " not in " ".join(rest), "stored once, not twice"

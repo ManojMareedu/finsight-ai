@@ -90,3 +90,19 @@ def test_discussion_printed_elsewhere_is_found_by_its_page_title():
 
 def test_a_filing_without_headings_gives_nothing():
     assert filing_sections("<html><body>" + _p(BODY) * 50 + "</body></html>") == {}
+
+
+def test_sections_named_only_by_title():
+    raw = _filing(
+        _section(_p("Our Business"), "chips"),
+        _section(_p("Management&#8217;s Discussion and Analysis"), "discussion"),
+        _section(_p("Properties"), "property"),
+        _section(_p("Risk Factors"), "risk"),
+        _section(_p("Risk Factors"), "next page"),
+        _section(_p("Cybersecurity"), "cyber"),
+        _section(_p("Financial Statements and Supplementary Data"), "statement"),
+    )
+    s = filing_sections(raw)
+    assert "chips 79." in s["1"] and "discussion 79." in s["7"] and "cyber 79." in s["1C"]
+    assert "risk 0." in s["1A"] and "next page 79." in s["1A"]
+    assert not any("property" in t or "statement 1" in t for t in s.values())

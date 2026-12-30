@@ -21,7 +21,7 @@ splitter = RecursiveCharacterTextSplitter(
 )
 
 
-# What is stored of a filing whose sections cannot be found.
+# How much of the other text is stored when a main section cannot be found.
 UNSPLIT_CHARS = 150_000
 
 
@@ -29,13 +29,19 @@ def filing_chunks(raw: str, metadata: dict[str, Any]) -> list[Document]:
     """A filing's Items 1, 1A, 1C, 7 and 7A in full, as chunks. Evaluation uses this too,
     so that it measures what the app stores."""
     sections = filing_sections(raw)
-    if not sections:
+    missing = [item for item in ("1", "1A", "7") if item not in sections]
+    if missing:
         logger.warning(
-            "10-K of %s could not be split into sections; storing its first %d characters",
+            "10-K of %s could not be split fully (no Item %s); also storing the first %d "
+            "characters of the rest",
             metadata.get("company"),
+            ", ".join(missing),
             UNSPLIT_CHARS,
         )
-        sections = {"": _clean_filing_text(raw)[:UNSPLIT_CHARS]}
+        rest = _clean_filing_text(raw)
+        for text in sections.values():
+            rest = rest.replace(text, "")
+        sections[""] = rest[:UNSPLIT_CHARS]
     return splitter.create_documents(
         texts=[clean_sec_text(text) for text in sections.values()],
         metadatas=[{**metadata, "section": item} for item in sections],

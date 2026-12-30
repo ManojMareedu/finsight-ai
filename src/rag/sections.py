@@ -1,6 +1,7 @@
 """The parts of a 10-K worth searching, each in full."""
 
 import re
+from typing import Callable
 
 from bs4 import BeautifulSoup
 
@@ -17,14 +18,21 @@ _HEADING = re.compile(
     r"i\s*t\s*e\s*m\s*s?\s*(\d{1,2})(?:\s*([abc])(?![a-z]))?(?!\d)",
     re.I,
 )
-_MDA_TITLE = re.compile(
-    rf"{_START}\s*management.s\s+discussion\s+and\s+analysis\s*(?={_START})", re.I
-)
-_AFTER_MDA = re.compile(
-    rf"{_START}\s*(?:management.s\s+report\s+on\s+internal|report\s+of\s+independent"
-    r"|consolidated\s+(?:statements?|balance\s+sheets?)\s+of)",
-    re.I,
-)
+# Some filings name the parts by title only. A title is a whole block, never a sentence.
+_TITLES = {
+    "1": r"(?:our\s+)?business",
+    "1A": r"risk\s+factors",
+    "1C": r"cybersecurity",
+    "7": r"management.s\s+discussion\s+and\s+analysis[^\x02]{0,90}?",
+    "7A": r"quantitative\s+and\s+qualitative\s+disclosures?\s+about\s+(?:market\s+)?risk",
+    "": r"properties|legal\s+proceedings|controls\s+and\s+procedures"
+    r"|financial\s+statements\s+and\s+[^\x02]{0,40}?"
+    r"|(?:management.s\s+report\s+on\s+internal|report\s+of\s+independent)[^\x02]{0,90}?",
+}
+_TITLE = {
+    item: re.compile(rf"{_START}\s*(?:{words})\s*(?={_START}|$)", re.I)
+    for item, words in _TITLES.items()
+}
 
 
 def _marked_text(raw: str) -> str:
@@ -50,29 +58,31 @@ def _order(item: str) -> tuple[int, str]:
     return int(re.sub(r"\D", "", item)), re.sub(r"\d", "", item)
 
 
+def _longest(
+    text: str, marks: list[tuple[int, str]], item: str, ends: Callable[[str], bool]
+) -> str:
+    runs = (
+        (start, next((p for p, other in marks[n:] if ends(other)), len(text)))
+        for n, (start, name) in enumerate(marks)
+        if name == item
+    )
+    return max((_readable(text[a:b]) for a, b in runs), key=len, default="")
+
+
 def filing_sections(raw: str) -> dict[str, str]:
     """Item number -> its full text. Items that are missing or only point elsewhere
     are left out; an empty result means the headings could not be read."""
     text = _marked_text(raw)
     heads = [(m.start(), m[1] + (m[2] or "").upper()) for m in _HEADING.finditer(text)]
+    titles = sorted((m.start(), item) for item, t in _TITLE.items() for m in t.finditer(text))
     found: dict[str, str] = {}
     for item in ITEMS:
         # An item runs to the next heading of a later item, so page headers that repeat it
-        # do not cut it. The contents table names it too: the longest run is the section.
-        runs = [
-            (start, next((p for p, other in heads[n:] if _order(other) > _order(item)), len(text)))
-            for n, (start, name) in enumerate(heads)
-            if name == item
-        ]
-        body = max((_readable(text[a:b]) for a, b in runs), key=len, default="")
+        # do not cut it; a title runs to the next different title. The contents table names
+        # each part too: the longest run is the section.
+        numbered = _longest(text, heads, item, lambda other: _order(other) > _order(item))
+        body = numbered if len(numbered) >= MIN_CHARS else ""
+        body = body or _longest(text, titles, item, lambda other: other != item)
         if len(body) >= MIN_CHARS:
             found[item] = body
-    if "7" not in found:
-        # Some annual reports print it after the numbered items, titled on each page.
-        titles = [m.start() for m in _MDA_TITLE.finditer(text)]
-        if titles:
-            after = _AFTER_MDA.search(text, titles[-1])
-            body = _readable(text[titles[0] : after.start() if after else len(text)])
-            if len(body) >= MIN_CHARS:
-                found["7"] = body
     return found
