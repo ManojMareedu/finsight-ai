@@ -15,6 +15,7 @@ class DueDiligenceState(TypedDict):
     # Filing RAG outputs
     filing_chunks: List[str]
     retrieved_context: List[str]
+    risk_context: List[str]  # passages of the risk search, for the risk step
 
     # Risk agent outputs
     identified_risks: List[dict]

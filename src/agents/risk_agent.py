@@ -93,7 +93,7 @@ def risk_agent(state: DueDiligenceState) -> dict:
     company = state["company_name"]
 
     # Combine filing context and web results for richer risk analysis
-    filing_context = state.get("retrieved_context", [])[:5]
+    filing_context = (state.get("risk_context") or state.get("retrieved_context", []))[:5]
     web_context = [sanitize_web_snippet(w) for w in state.get("web_search_results", [])[:3]]
     combined = "\n---\n".join(filing_context + web_context)
     has_context = bool(combined.strip())
