@@ -1023,3 +1023,76 @@ and 233 filing chunks compared directly, both versions give exactly the same vec
 differences come from the approximate index, as before. The baseline was not changed.
 
 One Pfizer report in the new container, with Hugging Face blocked: 27 s, not degraded.
+
+### Deployed
+
+PR 28 and PR 29 were merged and every check on `main` passed, including the Docker build. `c6b8cac`
+went to the Space with a normal push at 06:09 UTC and was running at 06:12. One Microsoft report on
+the public page took 24.5 s and was not degraded. The Space log since that start mentions no
+download, and the app was ready after 8 s (10 s and 16 s before). GitHub closed critical alert #18.
+The README names `c6b8cac` as the version to go back to.
+
+## 2026-12-30 - Phase 2: better retrieval
+
+### The plan, written before measuring anything
+
+The 50 questions and their expected evidence do not change. Settings are chosen here, once, with
+the reason, and every version tried is reported.
+
+1. **Exact or approximate search.** Build today's index five times and search it both ways. If exact
+   search gives the same answer every time, it is used from then on and gives the new starting number.
+2. **Whole sections.** Items 1, 1A, 1C, 7 and 7A in full, instead of the first 150,000 characters.
+   Chunk size (1000), overlap (200) and top 8 stay as they are, so only the text changes.
+3. **Keyword search.** BM25 with the usual defaults (k1 1.5, b 0.75), words in lower case, no
+   stemming and no stop words. Combined with the current search by reciprocal rank fusion with the
+   usual constant 60 and equal weights. These are textbook values, not tuned here.
+4. **Four versions are measured:** old text and whole sections, each with and without keywords.
+5. **Rule for keeping a change:** top 8 must gain at least 3 more questions than it loses. Three is
+   just above the 0.48 to 0.52 spread that repeated builds of the same code gave.
+6. The section splitter is written without looking at the evidence, and separately from the one that
+   built the questions, so the pipeline does not grade itself.
+
+### Results
+
+**1. Exact or approximate.** Five approximate builds in one process each found 0.48 in the top 8;
+earlier separate builds gave 0.48 to 0.52. Exact search on the same vectors gives 0.52 every time, so
+it is used in the app and in the evaluation. New starting number: 0.72 in the index, 0.52 in the top 8.
+
+**2 to 5. All versions**, same 50 questions, exact search:
+
+| Version | Chunks | In the index | Top 8 (95% range) | MRR | Gained | Lost |
+|---|---|---|---|---|---|---|
+| Approximate search, old text (before) | 4639 | 0.72 | 0.48 to 0.52 over builds | 0.26 to 0.28 | | |
+| Old text, meaning (start) | 4639 | 0.72 | 0.52 (0.38 to 0.66) | 0.283 | | |
+| Old text, meaning + keywords | 4639 | 0.72 | 0.64 (0.50 to 0.76) | 0.483 | 6 | 0 |
+| Whole sections, meaning | 6649 | 0.98 | 0.72 (0.60 to 0.84) | 0.466 | 12 | 2 |
+| Whole sections, meaning + keywords (used) | 6649 | 0.98 | 0.92 (0.84 to 0.98) | 0.670 | 21 | 1 |
+
+Gained and lost are against the start. Whole sections lost JPM-1A and O-1. Keywords then gained 10 more,
+JPM-1A among them, and lost none. Both changes pass the rule of at least 3 net. Nothing else was tried
+and no setting was changed after seeing a result. Still missed: CROX-1A, ZION-1A, O-1, NEE-1A. The
+app's own index and search give the same 0.98 and 0.92. The gate's baseline was raised to these numbers.
+
+On the older 168-question set (figures, not passages): hit rate 0.61 to 0.82, keyword recall 0.71 to 0.80.
+
+**Splitting.** All 24 filings split. Item 7A is only a pointer elsewhere in six of them, and 1C in one.
+On 15 other large companies the first version of the splitter was worse than the old text for some:
+Intel and Morgan Stanley would have lost their risk factors. Both name sections by title only, which
+is now understood. Citigroup, Wells Fargo and GE still do not split fully, so the first 150,000
+characters of their other text are kept too. ExxonMobil's new holding company gave no 10-K text.
+
+**Cost of the first report.** Container limited to 2 processors, x86-64 emulated on a Mac:
+
+| Company | Chunks before, now | Time before, now | Peak memory before, now |
+|---|---|---|---|
+| Apple | 188, 161 | 63 s, 55 s | 0.9 GB, 0.9 GB |
+| Pfizer | 191, 356 | 54 s, 101 s | 1.0 GB, 1.0 GB |
+| JPMorgan (largest of the 24) | 205, 655 | 64 s, 137 and 147 s | 1.0 GB, 1.1 GB |
+
+In the 147 s run JPMorgan's visitor got a labelled saved sample; in the 137 s run the full report. This
+container stored about 5 chunks per second. The Space did 15 to 31 per second in its own log today, so
+JPMorgan should need 21 to 45 s for storing there. That is an estimate, not a measurement.
+
+**What this does not show.** The questions were written from the passages and share words with them,
+which helps keyword search. The same 50 were used to decide what to keep. And a report still uses only
+the first 8 passages of its "revenue" search (TODO P1-30), so reports will improve less than 0.92 suggests.

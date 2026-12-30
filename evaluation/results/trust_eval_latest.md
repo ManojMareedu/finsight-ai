@@ -1,8 +1,8 @@
-# RAG trust evaluation — retrieval 2026-12-29; answers and judged scores 2026-12-10 (older run)
+# RAG trust evaluation — retrieval 2026-12-30; answers and judged scores 2026-12-10 (older run)
 
-2026-12-29 · 50 questions · 24 companies · answer model `openrouter/free` (temperature 0.0) · judge `openrouter:nvidia/nemotron-3-ultra-550b-a55b:free` · embeddings `sentence-transformers/all-MiniLM-L6-v2` · retriever similarity, k=8, company filter
+2026-12-30 · 50 questions · 24 companies · answer model `openrouter/free` (temperature 0.0) · judge `openrouter:nvidia/nemotron-3-ultra-550b-a55b:free` · embeddings `sentence-transformers/all-MiniLM-L6-v2` · retriever similarity, k=8, company filter
 
-- Measured, retrieval: 2026-12-29: after the XBRL-header fix, index rebuilt from scratch; the lower of two builds (the other gave hit@8 0.50, one question more)
+- Measured, retrieval: 2026-12-30: whole sections, exact search, keywords added
 - Measured, behaviour: 2026-12-10: older run 'before-fix', not measured again
 - Measured, ragas: 2026-12-10: older run 'before-fix', not measured again
 - Measured, judge_calibration: 2026-12-10: older run 'before-fix', not measured again
@@ -18,11 +18,11 @@
 | answer_relevancy (2026-12-10, older run) | 0.7061 | [0.60, 0.80] | 44/50 |
 | context_precision (2026-12-10, older run) | not scored | — | 39/50 |
 | context_recall (2026-12-10, older run) | 0.4886 | [0.34, 0.62] | 44/50 |
-| evidence_in_index | 0.7200 | [0.60, 0.84] | 50/50 |
-| evidence_hit@1 | 0.1400 | [0.06, 0.24] | 50/50 |
-| evidence_hit@3 | 0.3800 | [0.24, 0.52] | 50/50 |
-| evidence_hit@8 | 0.4800 | [0.34, 0.62] | 50/50 |
-| mrr | 0.2625 | [0.17, 0.36] | 50/50 |
+| evidence_in_index | 0.9800 | [0.94, 1.00] | 50/50 |
+| evidence_hit@1 | 0.5200 | [0.38, 0.66] | 50/50 |
+| evidence_hit@3 | 0.8200 | [0.72, 0.92] | 50/50 |
+| evidence_hit@8 | 0.9200 | [0.84, 0.98] | 50/50 |
+| mrr | 0.6704 | [0.57, 0.77] | 50/50 |
 | company_filter_integrity | 1.0000 | [1.00, 1.00] | 50/50 |
 | answer_rate (2026-12-10, older run) | 0.8800 | [0.78, 0.96] | 50/50 |
 | abstention_rate (2026-12-10, older run) | 0.1400 | [0.06, 0.24] | 50/50 |

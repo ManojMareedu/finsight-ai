@@ -82,7 +82,9 @@ class Settings(BaseSettings):
     llm_temperature: float = 0.0
 
     # Storage
-    chroma_persist_dir: str = "./data/chroma"
+    # A new folder when what is stored changes: companies already in the old one would
+    # keep their old chunks.
+    chroma_persist_dir: str = "./data/chroma_sections"
     reports_dir: str = "./data/reports"
 
     # SEC EDGAR requires a User-Agent naming the requester and a real contact

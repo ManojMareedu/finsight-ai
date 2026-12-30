@@ -22,8 +22,8 @@ services:
       - .env
     volumes:
       # Persist ingested ChromaDB filings across restarts. Matches
-      # CHROMA_PERSIST_DIR=/data/chroma set in the Dockerfile.
-      - chroma_data:/data/chroma
+      # CHROMA_PERSIST_DIR=/data/chroma_sections set in the Dockerfile.
+      - chroma_sections:/data/chroma_sections
     restart: unless-stopped
 
   api:
@@ -37,7 +37,7 @@ services:
     env_file:
       - .env
     volumes:
-      - chroma_data:/data/chroma
+      - chroma_sections:/data/chroma_sections
     restart: unless-stopped
 
   ui:
@@ -62,4 +62,4 @@ services:
       disable: true   # root Dockerfile's HEALTHCHECK targets :8000, which this container doesn't serve
 
 volumes:
-  chroma_data:
+  chroma_sections:

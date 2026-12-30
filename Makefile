@@ -37,9 +37,12 @@ eval-dataset:
 
 # 50-question 10-K trust set: RAGAS (4 metrics) + retrieval + Langfuse ops stats
 trust-eval:
-	CHROMA_PERSIST_DIR=./data/chroma_eval python -m src.evaluation.trust_eval run
+	CHROMA_PERSIST_DIR=./data/chroma_eval_sections python -m src.evaluation.trust_eval run
+
+retrieval-bench:
+	python -m src.evaluation.retrieval_bench
 
 trust-gate:
 	python -m src.evaluation.trust_eval check-qual && python -m src.evaluation.trust_eval gate
 
-.PHONY: install lock run-api run-ui test lint eval benchmark product-eval eval-dataset trust-eval trust-gate
+.PHONY: install lock run-api run-ui test lint eval benchmark product-eval eval-dataset trust-eval retrieval-bench trust-gate

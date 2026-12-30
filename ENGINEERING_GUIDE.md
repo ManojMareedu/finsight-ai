@@ -42,8 +42,8 @@ POST /analyze  ──►  LangGraph workflow (src/graph/workflow.py)
   + financial metrics from **SEC EDGAR** (via `get_stock_info` → EDGAR XBRL, *not*
   yfinance despite the stale docstring). Emits `iterations: 1`.
 - **filing_agent** (`src/agents/filing_agent.py`) — on-demand SEC 10-K ingestion
-  into ChromaDB (150k chars), then multi-query similarity retrieval (k=8).
-  Retrieval params are benchmark-tuned (WORKLOG 2026-07-15).
+  into ChromaDB (Items 1, 1A, 1C, 7 and 7A in full, `src/rag/sections.py`), then multi-query
+  retrieval (k=8): exact search by meaning fused with BM25 keywords (WORKLOG 2026-12-30).
 - **risk_agent** (`src/agents/risk_agent.py`) — LLM extracts 3–6 risks, derives a
   0–1 `risk_score` from a severity-weighted average.
 - **synthesis_agent** (`src/agents/synthesis_agent.py`) — `structured_chat`
@@ -82,6 +82,7 @@ make test           # pytest tests/ -v
 make eval           # RAGAS quality gate → evaluation/results/latest.json (pass/fail)
 make benchmark      # full retrieval+RAG benchmark → evaluation/results/{json,md}
 make trust-eval     # 50-question 10-K trust eval (~650 free requests) → trust_eval_latest.{json,md}
+make retrieval-bench # every retrieval version on the 50 questions, no model calls
 make trust-gate     # offline: re-verify the trust set + latest vs accepted baseline
 
 # Prefer invoking tools via the venv python if console-script shebangs are broken:
@@ -183,12 +184,12 @@ Still live:
   model works. Use `call_with_limit` (`src/utils/deadline.py`) for anything that may stall.
 - **The Space has no persistent storage** (HF API, 2026-12-29), so `/data` is empty after each
   restart: Chroma re-ingests and saved reports fall back to `src/samples`.
-- **Ingestion keeps only the first 150k cleaned characters.** After the XBRL-header
-  fix, 14 of 50 trust-set evidence spans (mostly MD&A, 7A, 1C) still sit past the
-  cap. Existing Chroma stores ingested before the fix hold XBRL junk chunks:
-  delete the store (or the company's chunks) to re-ingest. The local
-  `data/chroma` was rebuilt on 2026-12-10 (0 junk chunks); the Space's
-  `/data/chroma` still needs it after deploy (TODO P2-7).
+- **Some 10-Ks do not split into sections** (Citigroup, Wells Fargo, GE). They log "could not be
+  split fully" and also keep the first 150,000 characters of the rest. When what is stored changes,
+  use a new `CHROMA_PERSIST_DIR`: a company already in the index is never stored again.
+- **Storing a big filing takes time on a small processor.** JPMorgan is 655 chunks; the Space did 15
+  to 31 chunks per second. If the deadline passes, the visitor gets a labelled sample and the filing
+  is kept, so the next try is fast.
 - **Changing a Space setting can rebuild the image from scratch**, not just restart it. On
   2026-12-29 that took the demo down, because a loose indirect package had moved on. The image
   and CI therefore install `requirements.lock` (all packages) with `--no-deps`. Edit

@@ -43,10 +43,10 @@ ENV PYTHONPATH=/app
 
 # ChromaDB persistent storage — HuggingFace Spaces provides /data
 # as a persistent volume (enable in Space settings)
-ENV CHROMA_PERSIST_DIR=/data/chroma
+ENV CHROMA_PERSIST_DIR=/data/chroma_sections
 ENV REPORTS_DIR=/data/reports
 
-RUN mkdir -p /data/chroma /data/reports && chown -R appuser:appuser /app /data
+RUN mkdir -p /data/chroma_sections /data/reports && chown -R appuser:appuser /app /data
 
 USER appuser
 

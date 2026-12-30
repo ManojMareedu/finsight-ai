@@ -3,10 +3,12 @@ import re
 from typing import Any, Mapping, cast
 
 from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain_core.documents import Document
 
 from src.rag.chroma_client import get_chroma_client
 from src.rag.embeddings import get_embeddings
-from src.utils.data_fetchers import get_company_cik, get_latest_10k_text
+from src.rag.sections import filing_sections
+from src.utils.data_fetchers import _clean_filing_text, get_company_cik, get_latest_10k_html
 
 logger = logging.getLogger(__name__)
 
@@ -17,6 +19,33 @@ splitter = RecursiveCharacterTextSplitter(
     length_function=len,
     separators=["\n\n", "\n", ". ", " ", ""],
 )
+
+
+# How much of the other text is stored when a main section cannot be found.
+UNSPLIT_CHARS = 150_000
+
+
+def filing_chunks(raw: str, metadata: dict[str, Any]) -> list[Document]:
+    """A filing's Items 1, 1A, 1C, 7 and 7A in full, as chunks. Evaluation uses this too,
+    so that it measures what the app stores."""
+    sections = filing_sections(raw)
+    missing = [item for item in ("1", "1A", "7") if item not in sections]
+    if missing:
+        logger.warning(
+            "10-K of %s could not be split fully (no Item %s); also storing the first %d "
+            "characters of the rest",
+            metadata.get("company"),
+            ", ".join(missing),
+            UNSPLIT_CHARS,
+        )
+        rest = _clean_filing_text(raw)
+        for text in sections.values():
+            rest = rest.replace(text, "")
+        sections[""] = rest[:UNSPLIT_CHARS]
+    return splitter.create_documents(
+        texts=[clean_sec_text(text) for text in sections.values()],
+        metadatas=[{**metadata, "section": item} for item in sections],
+    )
 
 
 def ingest_company_filing(company_name: str, ticker: str) -> int:
@@ -32,30 +61,17 @@ def ingest_company_filing(company_name: str, ticker: str) -> int:
         logger.warning("CIK not found")
         return 0
 
-    # Ingest more of the 10-K (was 50k): the first ~50k chars stop inside the
-    # business/risk sections, so MD&A and later qualitative content were never
-    # retrievable. 150k lifted gt_keyword_recall 0.61->~0.79 and company_precision
-    # to ~1.0 on the benchmark; chunk size/overlap unchanged (smaller chunks were
-    # worse). See WORKLOG 2026-07-15.
-    raw_text = get_latest_10k_text(cik, max_chars=150000)
-    if not raw_text:
+    raw = get_latest_10k_html(cik)
+    if not raw:
         logger.warning("No filing text")
         return 0
-    # CLEAN SEC TEXT
-    raw_text = clean_sec_text(raw_text)
 
-    # Split into chunks
-    chunks = splitter.create_documents(
-        texts=[raw_text],
-        metadatas=[
-            {
-                "company": company_name,
-                "ticker": ticker,
-                "source": "SEC_10K",
-                "cik": cik,
-            }
-        ],
+    chunks = filing_chunks(
+        raw, {"company": company_name, "ticker": ticker, "source": "SEC_10K", "cik": cik}
     )
+    if not chunks:
+        logger.warning("No filing text")
+        return 0
 
     logger.info(f"Created {len(chunks)} chunks")
 

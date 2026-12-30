@@ -100,15 +100,17 @@ measurement, the numbers come from the benchmark harness
   persistence.
 - **Alternatives:** FAISS (in-memory, no persistence/metadata filtering out of the
   box), pgvector (needs Postgres), Pinecone/Weaviate (hosted, paid/quota), Chroma.
-- **Chosen:** ChromaDB (persistent local client + a `langchain_chroma` retriever).
-- **Tradeoffs:** Chroma's HNSW index is **approximate**, so retrieval is not
-  bit-for-bit deterministic (observed precision@8 variance ~±0.02); good enough for
-  this corpus and far simpler to operate than a DB server.
+- **Chosen:** ChromaDB (persistent local client, used as a store).
+- **Tradeoffs:** Chroma's own index is **approximate**: it lost 2 of the 50 trust questions that
+  exact search finds, and varied between builds. Since 2026-12-30 the app reads one company's
+  vectors and compares them all, which takes about 65 ms.
 - **Why:** zero-setup persistence, metadata filtering (by `company`), and it runs
-  in the same container. The approximate-NN variance is documented in the benchmark
-  metric limitations rather than hidden.
+  in the same container.
 
 ## 7. Retrieval: pure-relevance similarity (k=8) over MMR — *benchmark-driven*
+
+> Superseded on 2026-12-30: exact search by meaning plus BM25 keywords, fused by reciprocal rank.
+> k=8 stays. Results: README, Evaluation; WORKLOG 2026-12-30.
 
 - **Problem:** MMR (Maximal Marginal Relevance) trades relevance for diversity.
   Does diversity help financial-QA retrieval?
@@ -131,6 +133,8 @@ measurement, the numbers come from the benchmark harness
   weaker ones. This is the headline example of "measure, then decide."
 
 ## 8. Ingestion / chunk sizing (1000/200) and 150k window — *benchmark-driven*
+
+> Superseded on 2026-12-30: Items 1, 1A, 1C, 7 and 7A are stored in full. Chunk size stays.
 
 - **Problem:** What to chunk and how much of the filing to ingest.
 - **Alternatives:** chunk sizes 500/700/1000; ingest 50k/150k/300k chars.

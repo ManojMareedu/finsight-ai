@@ -38,7 +38,7 @@ def test_ids_namespaced_by_cik_and_upsert_used(monkeypatch):
     monkeypatch.setattr(ingestion_module, "get_chroma_client", lambda: fake_client)
     monkeypatch.setattr(ingestion_module, "get_embeddings", lambda: _FakeEmbeddings())
     monkeypatch.setattr(
-        ingestion_module, "get_latest_10k_text", lambda cik, max_chars: "Some filing text. " * 50
+        ingestion_module, "get_latest_10k_html", lambda cik: "<p>" + "Some filing text. " * 50
     )
     # Same guessed ticker prefix, different real CIKs -> must not collide.
     monkeypatch.setattr(
@@ -113,3 +113,37 @@ def test_single_chroma_client_shared_across_modules(monkeypatch, tmp_path):
     assert ingestion_module.get_chroma_client is chroma_client.get_chroma_client
     assert retriever_module.get_chroma_client is chroma_client.get_chroma_client
     assert chroma_client.get_chroma_client() is chroma_client.get_chroma_client()
+
+
+# --- whole sections -----------------------------------------------------------
+
+
+def _long_filing(headings=True):
+    risk, end = (
+        ("<p>Item 1A. Risk Factors</p>", "<p>Item 2. Properties</p>") if headings else ("", "")
+    )
+    body = "".join(f"<p>Risk number {i} is described in this sentence.</p>" for i in range(6000))
+    return f"<html><body>{risk}{body}{end}</body></html>"
+
+
+def test_a_section_is_stored_past_the_old_150000_character_cap():
+    chunks = ingestion_module.filing_chunks(_long_filing(), {"company": "X"})
+    assert any("Risk number 5999 " in c.page_content for c in chunks)
+    assert chunks[0].metadata["section"] == "1A"
+    assert {c.metadata["company"] for c in chunks} == {"X"}
+
+
+def test_a_filing_that_cannot_be_split_keeps_its_first_150000_characters(caplog):
+    chunks = ingestion_module.filing_chunks(_long_filing(headings=False), {"company": "X"})
+    text = " ".join(c.page_content for c in chunks)
+    assert "Risk number 0 " in text and "Risk number 5999 " not in text
+    assert "could not be split" in caplog.text
+
+
+def test_a_filing_missing_a_main_section_also_keeps_the_rest_of_its_text():
+    """Never less than before: Wells Fargo's 10-K has only Item 1 under its own heading."""
+    raw = _long_filing().replace("</body>", "<p>Unlabelled words about the competition.</p></body>")
+    chunks = ingestion_module.filing_chunks(raw, {"company": "X"})
+    rest = [c.page_content for c in chunks if c.metadata["section"] == ""]
+    assert "Unlabelled words about the competition." in " ".join(rest)
+    assert "Risk number 10 " not in " ".join(rest), "stored once, not twice"
