@@ -69,6 +69,16 @@ def filing_agent(state: DueDiligenceState) -> dict:
             logger.warning(f"Retrieval failed for query '{query}': {e}")
             found[query] = []
 
+    # What got worse this year stands in Management's Discussion, not among the risk
+    # factors. One search inside that item, the same words for every company.
+    worse: list[str] = []
+    try:
+        query = f"{company} decline in revenue, losses, higher costs, lower demand"
+        docs = retrieve_context(query, company=company, section="7")
+        worse = [d.page_content for d in docs if d.page_content not in found[risk_query]][:2]
+    except Exception as e:
+        logger.warning(f"Search in Management's Discussion failed: {e}")
+
     # The best passage of each search in turn, then each second best, without repeats.
     # One list after the other would give the report the first search only.
     unique_chunks = list(
@@ -81,4 +91,5 @@ def filing_agent(state: DueDiligenceState) -> dict:
         "filing_chunks": unique_chunks,
         "retrieved_context": unique_chunks[:8],  # read by the report step
         "risk_context": found[risk_query],  # read by the risk step
+        "discussion_context": worse,  # read by the risk step, in a block of its own
     }

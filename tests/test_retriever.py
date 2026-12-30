@@ -12,7 +12,11 @@ class _Collection:
         self.rows = rows  # (company, text, vector)
 
     def get(self, where=None, include=None):
-        rows = [r for r in self.rows if where is None or r[0] == where["company"]]
+        wanted = {
+            k: v for part in (where or {}).get("$and", [where or {}]) for k, v in part.items()
+        }
+        rows = [r for r in self.rows if wanted.get("company", r[0]) == r[0]]
+        rows = [r for r in rows if wanted.get("section") in (None, *r[3:])]
         return {
             "documents": [r[1] for r in rows],
             "metadatas": [{"company": r[0]} for r in rows],
@@ -62,3 +66,10 @@ def test_search_finds_a_chunk_by_its_words_when_its_meaning_ranks_it_low(monkeyp
     _use(monkeypatch, rows, [1.0, 0.0])
     docs = retrieve_context("Who is Kurt Geiger?", company="Apple")
     assert "Kurt Geiger acquisition" in [d.page_content for d in docs] and len(docs) == 8
+
+
+def test_a_search_can_be_limited_to_one_section(monkeypatch):
+    rows = [("Apple", "risk", [1.0, 0.0], "1A"), ("Apple", "discussion", [0.0, 1.0], "7")]
+    _use(monkeypatch, rows + [("Pfizer", "other", [1.0, 0.0], "7")], [1.0, 0.0])
+    docs = retrieve_context("anything", company="Apple", section="7")
+    assert [d.page_content for d in docs] == ["discussion"]
