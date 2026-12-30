@@ -38,7 +38,7 @@ ragas==0.2.6
 datasets==3.1.0
 # chromadb 0.5.20 holds numpy<2, and pyarrow 24+ requires numpy>=2.
 numpy==1.26.4
-pyarrow==23.0.1
+pyarrow==26.0.1
 
 # UI
 streamlit==1.68.0
