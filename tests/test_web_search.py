@@ -2,6 +2,7 @@
 
 import json
 import sys
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -13,6 +14,7 @@ import src.agents.web_reader as reader
 from src.models.schemas import DueDiligenceReport
 from src.utils import web_search
 from src.utils.config import get_settings
+from src.utils.deadline import remaining
 
 
 @pytest.fixture
@@ -25,14 +27,18 @@ def tavily(monkeypatch, sec_list):
         if fake.error:
             raise fake.error
         n = len(fake.calls)
-        page = {"title": f"Title {n}", "url": f"https://news.example/{n}", "content": f"text {n}"}
+        page = {
+            "title": f"Title {n}",
+            "url": f"https://www.reuters.com/{n}",
+            "content": f"text {n}",
+        }
         return {"results": fake.results if fake.results is not None else [page]}
 
     client = type("TavilyClient", (), {"__init__": lambda self, api_key: None, "search": search})
     monkeypatch.setitem(sys.modules, "tavily", SimpleNamespace(TavilyClient=client))
     monkeypatch.setattr(get_settings(), "tavily_api_key", "test-key")
     monkeypatch.setattr(web_search, "_cache", {})
-    monkeypatch.setattr(research, "read_pages", lambda company, pages: [])
+    monkeypatch.setattr(research, "read_pages", lambda company, pages, known: [])
     monkeypatch.setattr(research, "get_financials_from_edgar", lambda cik: {"revenue": "$1B"})
     return fake
 
@@ -46,7 +52,7 @@ def test_a_pass_makes_two_basic_searches(tavily):
     out = _pass()
     assert len(tavily.calls) == out["web_searches"] == 2
     for _, options in tavily.calls:
-        assert options["search_depth"] == "basic" and options["max_results"] == 3
+        assert options["search_depth"] == "basic" and "reuters.com" in options["include_domains"]
         assert options["time_range"] == "year" and not options.get("include_answer")
     assert [p["n"] for p in out["web_search_results"]] == [1, 2]
 
@@ -85,9 +91,58 @@ def test_no_credits_left_ends_the_searches_but_not_the_report(tavily, caplog):
 
 
 def test_only_real_web_links_are_kept(tavily):
-    urls = ["javascript:alert(1)", "file:///etc/passwd", "https://ok.example/a", "https://", "x"]
+    urls = ["javascript:alert(1)", "file:///etc/passwd", "https://apnews.com/a", "https://", "x"]
     tavily.results = [{"title": "t", "url": u, "content": "c"} for u in urls]
-    assert [p["url"] for p in _pass()["web_search_results"]] == ["https://ok.example/a"]
+    assert [p["url"] for p in _pass()["web_search_results"]] == ["https://apnews.com/a"]
+
+
+def _found(tavily, *pages, name="Apple"):
+    base = {"title": "Apple opens a plant", "content": "Apple opened a plant on Monday."}
+    tavily.results = [base | page for page in pages]
+    return [p["url"] for p in web_search.search(f"{name} news", name)]
+
+
+def test_only_news_government_and_the_companys_own_site_count(tavily):
+    good = [
+        "https://www.reuters.com/a",
+        "https://uk.finance.yahoo.com/b",
+        "https://www.nhtsa.gov/c",
+    ]
+    bad = [
+        "https://swotpal.com/a",
+        "https://stockalpha.ai/b",
+        "https://reuters.com.evil.example/c",
+        "https://notreuters.com/d",
+        "https://www.prnewswire.com/e",
+    ]
+    assert _found(tavily, *({"url": u} for u in bad + good)) == good
+
+
+def test_a_link_with_a_user_name_in_it_is_cleaned(tavily):
+    assert _found(tavily, {"url": "https://a.b@fortune.com/x"}) == ["https://fortune.com/x"]
+
+
+def test_the_own_site_is_guessed_only_when_the_name_is_clear(monkeypatch):
+    names = ("Ford Motor Co", "Delta Air Lines, Inc.", "Delta Apparel, Inc", "Coca Cola Co")
+    listed = tuple((name[:3], name, str(i)) for i, name in enumerate(names))
+    monkeypatch.setattr(web_search.data_fetchers, "_get_edgar_tickers", lambda: listed)
+    assert "ford.com" in web_search.own_sites("FORD MOTOR CO")
+    assert "coca-cola.com" in web_search.own_sites("COCA COLA CO")
+    delta = web_search.own_sites("DELTA AIR LINES, INC.")
+    assert "deltaairlines.com" in delta and "delta.com" not in delta
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        {"title": "Apple SWOT Analysis 2026"},
+        {"title": "Should You Buy Apple Stock Now?"},
+        {"content": "Simply Wall St. Apple may be a bargain at this fair value estimate."},
+        {"title": "Apple Investors: Lead Plaintiff Deadline, contact the law firm"},
+    ],
+)
+def test_tips_essays_and_law_firm_ads_are_dropped(tavily, page):
+    assert _found(tavily, {"url": "https://www.reuters.com/x"} | page) == []
 
 
 def _pages(*texts, first_pass=99):
@@ -175,7 +230,9 @@ def test_the_code_finds_the_page_of_a_fact(monkeypatch):
 
 def test_a_category_from_the_web_is_only_plain_words(monkeypatch):
     kept = _read(
-        monkeypatch, {"category": "Legal: <b>x</b> https://evil.example"}, {"category": None}
+        monkeypatch,
+        {"category": "Legal: <b>x</b> https://evil.example"},
+        {"category": None, "fact": "Acme settled its case with the state."},
     )
     assert [f["category"] for f in kept] == ["Legal b x b https evil example", "News"]
 
@@ -286,3 +343,65 @@ def test_a_model_cannot_write_links_or_web_numbers(monkeypatch):
     text = "A [W2] b ![x](https://evil.example/p.png) c https://evil.example/a"
     out = _finish(monkeypatch, _report(executive_summary=text), web_search_results=_pages("one"))
     assert "evil" not in str(out) and "[W" not in str(out) and out["web_sources"] == []
+
+
+@pytest.mark.parametrize(
+    "fact",
+    [
+        "Acme faces intense competition from cable operators and other large providers.",
+        "Acme is exposed to complex and changing laws in many countries of the world.",
+        "Acme relies on a few suppliers and its COVID-19 products carry a risk for it.",
+    ],
+)
+def test_a_statement_that_fits_any_company_is_dropped(monkeypatch, fact):
+    assert _read(monkeypatch, {"fact": fact, "quote": fact}, page=fact) == []
+
+
+@pytest.mark.parametrize(
+    "fact",
+    [
+        "Board member Jane Roe resigned after a dispute over the plan for the plants.",
+        "The FDA refused to accept the application of Acme for its new vaccine on flu.",
+    ],
+)
+def test_an_event_without_a_figure_is_kept(monkeypatch, fact):
+    assert len(_read(monkeypatch, {"fact": fact, "quote": fact}, page=fact)) == 1
+
+
+def test_the_same_fact_is_kept_once(monkeypatch):
+    page = (
+        "Acme earned 1.72 dollars a share in the third quarter of 2026, up 8 percent. "
+        "The FDA refused to accept its flu vaccine application. Sales in China fell 8 percent."
+    )
+    facts = [
+        {"fact": "Acme earned 1.72 dollars a share.", "quote": page[:70]},
+        {"fact": "Third quarter profit of Acme was 1.72 dollars.", "quote": page[:70]},
+        {"fact": "The FDA refused the flu vaccine application.", "quote": page[77:140]},
+        {"fact": "The flu vaccine application was refused by the FDA.", "quote": page[77:140]},
+        {"fact": "Acme sales in China fell 8 percent.", "quote": page[80:]},
+    ]
+    kept = _read(monkeypatch, *facts, page=page)
+    assert [f["fact"] for f in kept] == [facts[0]["fact"], facts[2]["fact"], facts[4]["fact"]]
+    again = reader.read_pages("Acme", _pages(page), known=kept[:2])
+    assert [f["fact"] for f in again] == [facts[4]["fact"]], "nor what the first pass found"
+
+
+def test_a_web_part_that_hangs_ends_at_its_limit(tavily, monkeypatch):
+    monkeypatch.setattr(get_settings(), "web_pass_s", 0.3)
+    monkeypatch.setattr(research, "search", lambda *a: time.sleep(5))
+    started = time.monotonic()
+    out = _pass(iterations=1, financial_metrics={"revenue": "$2B"})
+    assert time.monotonic() - started < 1 and out["web_facts"] == []
+
+
+def test_the_reader_gets_only_the_time_of_the_web_part(tavily, monkeypatch):
+    left = []
+    monkeypatch.setattr(research, "read_pages", lambda *a, **k: left.append(remaining()) or [])
+    _pass()
+    assert 0 < left[0] <= get_settings().web_pass_s and remaining() > 10**6
+
+
+def test_a_second_pass_does_not_load_the_figures_again(tavily, monkeypatch):
+    monkeypatch.setattr(research, "get_financials_from_edgar", lambda cik: pytest.fail("again"))
+    out = _pass(iterations=1, financial_metrics={"revenue": "$2B"})
+    assert out["financial_metrics"] == {"revenue": "$2B"}

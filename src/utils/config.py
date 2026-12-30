@@ -105,6 +105,8 @@ class Settings(BaseSettings):
     # a search is 1, so 4 per report leave room for at least 250 new reports.
     web_searches_per_report: int = 4
     web_search_timeout_s: float = 8.0
+    # Strict limit for the web part of one pass: its searches and the reading of the pages.
+    web_pass_s: float = 30.0
     # A saved report that used web pages is written again after this many days.
     web_report_days: int = 7
 

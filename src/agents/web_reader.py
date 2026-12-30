@@ -9,6 +9,7 @@ against the page, and the steps that write the summary and the signal never see 
 import json
 import logging
 import re
+from typing import Sequence
 
 from src.agents.risk_agent import SEVERITY_WEIGHTS, sanitize_web_snippet, wrap_untrusted
 from src.utils.llm_client import chat, extract_json
@@ -24,8 +25,9 @@ PROMPT = """Below are web pages about {company}.
 {pages}
 
 List up to {limit} facts about {company} that an investor should know: results, deals, lawsuits,
-products, changes in management. Take them from the pages only, one page for each fact. Leave out
-opinions, ratings, price targets, advice and pages about another company.
+products, changes in management. Take them from the pages only, one page for each fact. Each fact
+says what happened, with its date, figure or names. Leave out statements that would fit any company,
+opinions, ratings, price targets, advice, pages about another company, and the same thing twice.
 
 Return a JSON array only. No markdown. No explanation. An empty array if there are no such facts.
 [
@@ -48,6 +50,34 @@ _NOT_A_FACT = re.compile(
     r"|this report|executive.?summary|\byou (must|should|are)\b",
     re.IGNORECASE,
 )
+
+# What happened, against what always holds: "faces intense competition" fits any company.
+_FIGURE = re.compile(r"(?<![\w-])[$€£(]?\d")
+_EVENT = re.compile(
+    r"\b(announc|acquir|agree|appoint|approv|award|bann|block|cancel|clear|clos|complet|cut|declin|"
+    r"delay|den|dismiss|drop|end|expand|fil|fin|fir|halt|hir|investigat|issu|launch|nam|open|order|"
+    r"pleaded|plead|postpon|promot|rais|recall|reduc|refus|reject|replac|report|resign|restat|"
+    r"retir|settl|sign|slash|start|su|suspend|unveil|upheld|warn|withdr)(ed|ied|ned|ped)\b"
+    r"|\b(bought|cut|fell|fined|hit|laid off|left|lost|met|paid|quit|rose|ruled|sold|sought|"
+    r"stepped down|struck|sued|took over|withdrew|won)\b",
+    re.IGNORECASE,
+)
+
+
+def _exact_figures(text: str) -> set[str]:
+    """Figures that name one thing: 1.72 or 148,663, not 8 percent and not a year."""
+    figures = re.findall(r"\d+(?:[.,]\d+)*", text)
+    return {x for x in figures if not re.fullmatch(r"\d{1,2}|(?:19|20)\d\d", x)}
+
+
+def _same(a: str, b: str, company: str) -> bool:
+    """Whether two facts say the same thing: a shared exact figure, or mostly the same words."""
+    in_a, in_b = _exact_figures(a), _exact_figures(b)
+    if in_a and in_b:
+        return bool(in_a & in_b)
+    names = set(re.findall(r"[a-z]{4,}", company.lower()))
+    words_a, words_b = (set(re.findall(r"[a-z]{4,}", t.lower())) - names for t in (a, b))
+    return len(words_a & words_b) >= 0.6 * max(min(len(words_a), len(words_b)), 1)
 
 
 def web_block(pages: list[dict]) -> str:
@@ -74,8 +104,10 @@ def _checked(fact: dict, pages: list[dict]) -> dict | None:
     text, quote = (" ".join(str(fact.get(key, "")).split())[:300] for key in ("fact", "quote"))
     if not text or _NOT_A_FACT.search(f"{text} {quote}"):
         return None
+    if not _FIGURE.search(text) and not _EVENT.search(text):
+        return None
     sources = [f"{page['title']} {page['text']}" for page in pages]
-    at = next((i for i, text in enumerate(sources) if quote_in_text(quote, [text])), None)
+    at = next((i for i, source in enumerate(sources) if quote_in_text(quote, [source])), None)
     if at is None:
         return None
     page, source = pages[at], sources[at]
@@ -95,8 +127,9 @@ def _checked(fact: dict, pages: list[dict]) -> dict | None:
     }
 
 
-def read_pages(company: str, pages: list[dict]) -> list[dict]:
-    """The facts these pages really state. Never raises: a report can do without them."""
+def read_pages(company: str, pages: list[dict], known: Sequence[dict] = ()) -> list[dict]:
+    """The facts these pages really state and `known` does not say yet.
+    Never raises: a report can do without them."""
     block = web_block(pages)
     if not block:
         return []
@@ -107,6 +140,10 @@ def read_pages(company: str, pages: list[dict]) -> list[dict]:
     except Exception as e:
         logger.warning(f"Web pages for {company} not read: {e}")
         return []
-    facts = [f for f in (_checked(fact, pages) for fact in found) if f][:MAX_FACTS]
+    facts: list[dict] = []
+    for fact in filter(None, (_checked(fact, pages) for fact in found)):
+        if not any(_same(fact["fact"], old["fact"], company) for old in [*known, *facts]):
+            facts.append(fact)
+    facts = facts[:MAX_FACTS]
     logger.info(f"Web reader: kept {len(facts)} of {len(found)} facts for {company}")
     return facts
