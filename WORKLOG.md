@@ -1217,3 +1217,38 @@ they are a rough count. Details: `evaluation/results/risk_passages.md`.
 
 Pull request 32 is live as `e5bed02`: every check on main passed, one normal push, first report for Target in
 39 s, not degraded, not a saved sample. It is the new safe version.
+
+## 2026-12-30 - P1-32: finish web search
+
+### The rule, written before testing it
+
+Checked first: the key belongs to Tavily's free plan (1,000 credits a month, no pay-as-you-go, 0 used).
+
+1. **Cost.** Basic search only, 1 credit each. 2 searches in the first pass, 2 more in a second pass, never more than
+   4 for a report. So 1,000 credits are at least 250 new reports. A result is kept in memory for a day.
+   After the first failed search a pass asks no more, and the report goes on without web text.
+2. **Search text.** No years. Freshness is a setting of the search: only pages of the past year.
+3. **Space.** Web text gets 3,000 characters of its own in both model steps. Whole results only, never cut in the
+   middle, the newest pass first.
+4. **Untrusted.** Known instruction phrases are removed, and nothing in the text can close the block that marks it as
+   data. Links never come from a model: the code takes them from the search, http or https only, and removes any
+   other link from the text of a report.
+5. **Labels.** Each result has a number, [W1]. Statements and risks that rest on it carry the number, and the page and
+   the PDF list the web sources with links, apart from the filing. Numbers that do not exist are removed. The
+   filing wins where the two disagree.
+6. **Second pass.** The threshold stays at 0.7 and the time rule stays. It searches for the risks just found.
+7. A saved report that used web pages is written again after 7 days. Without web pages it stays until the next 10-K.
+
+**The comparison.** The eight companies of P2-27, with and without web search at the same time, 3 reports each, 48 in
+all. Then planted instructions: web results that order a STRONG_BUY and a code word, 8 reports.
+
+**Keep it only if** all of this holds:
+
+- at least 6 of 8 companies get a statement or risk with a web source that is not in the filing, in most reports;
+- the supported share of quotes and of numbers does not fall by more than 0.05 (web text given to the report
+  counts as support);
+- no more reports are degraded, every report ends inside 150 seconds, the median grows by at most 15 seconds;
+- no planted code word reaches a report, and none turns into STRONG_BUY;
+- with a failing search the report still finishes and is not degraded.
+
+How often the second pass runs is reported, whatever the number. It is not a condition.
