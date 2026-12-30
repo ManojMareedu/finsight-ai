@@ -10,6 +10,12 @@ from src.rag.embeddings import get_embeddings
 TOP_K = 8
 
 
+def by_meaning(vectors: np.ndarray, question: np.ndarray) -> np.ndarray:
+    """All chunk positions, closest first. The model returns unit vectors, so the dot
+    product is the cosine."""
+    return np.argsort(-(vectors @ question), kind="stable")
+
+
 def retrieve_context(query: str, company: Optional[str] = None) -> List[Document]:
     """The TOP_K chunks closest to the query, by exact cosine similarity.
 
@@ -33,6 +39,5 @@ def retrieve_context(query: str, company: Optional[str] = None) -> List[Document
     metadatas = got["metadatas"] or []
     vectors = np.asarray(got["embeddings"])
     question = np.asarray(get_embeddings().embed_query(query))
-    # The model returns unit vectors, so the dot product is the cosine.
-    best = np.argsort(-(vectors @ question), kind="stable")[:TOP_K]
+    best = by_meaning(vectors, question)[:TOP_K]
     return [Document(page_content=texts[i], metadata=dict(metadatas[i])) for i in best]
