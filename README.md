@@ -58,7 +58,7 @@ graph TD
     H --> I[JSON Response + PDF Download]
 
     D --> |Tavily Web Search + EDGAR XBRL financials| D
-    E --> |SEC 10-K via EDGAR + ChromaDB similarity retrieval| E
+    E --> |SEC 10-K via EDGAR + search by meaning and keywords| E
     F --> |LLM Risk Extraction + Severity Scoring| F
     G --> |Pydantic Schema Enforcement| G
 ```
@@ -76,7 +76,7 @@ The second pattern is the abstention path. Synthesis checks for evidence *before
 | LangGraph | Multi-agent orchestration | Stateful graph with conditional routing. Production standard in 2026. Shows deep agentic architecture understanding. |
 | OpenRouter | LLM inference | Each model step has an ordered list of tested free models ([`docs/model-selection.md`](docs/model-selection.md)). An error, a timeout, an empty or cut-off answer or invalid JSON moves on to the next, within one shared time limit. Anything but a fixed `:free` model is refused at startup, so nothing can be billed. The report names the models that wrote it. |
 | SEC EDGAR API | Financial data + filings | Official US government source. No API key. Real filed figures, not scraped estimates. |
-| ChromaDB | Vector store | Persistent, zero-setup, production-sufficient. Stores and retrieves 10-K filing chunks by semantic similarity, with document ids keyed on CIK. |
+| ChromaDB | Vector store | Persistent, zero-setup, production-sufficient. Stores the 10-K chunks and their vectors, with document ids keyed on CIK. The search itself compares every chunk of the company. |
 | all-MiniLM-L6-v2 | Embeddings | 80MB, CPU inference, no API cost. One fixed revision, baked into the Docker image; the container never downloads it. |
 | Pydantic v2 | Structured LLM output | Forces typed schemas on LLM responses. Any deviation raises a ValidationError and the next model is tried. |
 | FastAPI | REST API | Async, auto-generates OpenAPI docs, production grade. |
@@ -84,7 +84,7 @@ The second pattern is the abstention path. Synthesis checks for evidence *before
 | ReportLab | PDF generation | Pure Python PDF. Professional two-page output with financial tables and risk factor sections. |
 | Langfuse | Observability | Traces every LLM call: prompt, response, token count, latency. Free hosted tier. |
 | Docker + Compose | Containerization | Single `docker-compose up` runs the full stack identically on any machine. |
-| GitHub Actions | CI/CD | Lint, type-check, 156 unit tests on pushes to `main` and every PR; Docker build on pushes to `main`; a scheduled evaluation gate. |
+| GitHub Actions | CI/CD | Lint, type-check and all unit tests on pushes to `main` and every PR; Docker build on pushes to `main`; a scheduled evaluation gate. |
 | HuggingFace Spaces | Hosting | Free, Docker support, HTTPS. Uptime is neither guaranteed nor monitored — this is a portfolio deployment. |
 
 ---
@@ -104,8 +104,9 @@ finsight-ai/
 │   │   └── workflow.py            # Graph nodes, edges, conditional routing
 │   ├── rag/
 │   │   ├── chroma_client.py       # One PersistentClient per process
-│   │   ├── ingestion.py           # Document loading, chunking (1000 chars, 200 overlap)
-│   │   ├── retriever.py           # ChromaDB similarity retrieval (k=8)
+│   │   ├── ingestion.py           # Stores whole sections, chunked (1000 chars, 200 overlap)
+│   │   ├── sections.py            # Finds Items 1, 1A, 1C, 7 and 7A in a 10-K
+│   │   ├── retriever.py           # Exact search by meaning + BM25 keywords (k=8)
 │   │   └── embeddings.py          # sentence-transformers wrapper
 │   ├── models/
 │   │   └── schemas.py             # DueDiligenceReport, RiskFactor, FinancialSnapshot
@@ -370,16 +371,15 @@ A report dated today but based on a 2024 filing is misleading. Every report is s
 with the actual 10-K filing date pulled from EDGAR's submission API. A safety net in
 `synthesis_agent.py` overrides any hallucinated date the LLM returns.
 
-**Why ChromaDB uses pure-relevance similarity retrieval (k=8)**
+**Why search uses both meaning and keywords, over whole sections**
 
-The retriever originally used MMR (Maximal Marginal Relevance), which trades some
-relevance for diversity. Benchmarking on the golden set showed that diversity actually
-*hurt* here: MMR lowered both retrieval precision and recall versus plain similarity.
-Financial 10-K QA rewards retrieving the most on-topic chunks, not diverse-but-weaker
-ones, so the retriever uses similarity search with k=8. Chunks live in one collection and
-document ids are keyed on CIK (`{cik}_{i}`), so a guessed ticker that collides across two
-companies cannot overwrite another company's chunks. See WORKLOG 2026-07-15 for the full
-before/after.
+Search by meaning alone missed passages that name a product, a law or an amount. BM25
+keyword search finds those, and the two rankings are combined by reciprocal rank fusion
+with its usual constants. Both compare every chunk of the one company, so nothing is lost to
+an approximate index. The five sections that matter are stored in full; a fixed cut at
+150,000 characters used to drop most of Management's Discussion. Each step was measured
+first: see [Evaluation](#evaluation--benchmarks). Document ids are keyed on CIK
+(`{cik}_{i}`), so two companies with a similar ticker cannot overwrite each other.
 
 Full rationale for every major decision — problem, alternatives, tradeoffs, evidence —
 is in [`docs/ENGINEERING_DECISIONS.md`](docs/ENGINEERING_DECISIONS.md).
@@ -387,6 +387,35 @@ is in [`docs/ENGINEERING_DECISIONS.md`](docs/ENGINEERING_DECISIONS.md).
 ---
 
 ## Evaluation & Benchmarks
+
+**Search finds the right passage in its first 8 results for 46 of 50 questions (0.92, 95% range
+0.84 to 0.98).** Before December 30, 2026 it was 26 of 50 with the same measurement. The 50 questions
+cover 24 pinned 10-Ks, each with an exact passage that has to be found.
+
+| Version (same 50 questions) | Passage stored | In the first 8 (95% range) | Gained | Lost |
+|---|---|---|---|---|
+| First 150,000 characters, search by meaning | 0.72 | 0.52 (0.38 to 0.66) | | |
+| The same, plus keywords | 0.72 | 0.64 (0.50 to 0.76) | 6 | 0 |
+| Whole sections, search by meaning | 0.98 | 0.72 (0.60 to 0.84) | 12 | 2 |
+| **Whole sections, plus keywords (used)** | **0.98** | **0.92 (0.84 to 0.98)** | **21** | **1** |
+
+Gained and lost count questions against the first row. What these numbers do not say:
+
+- A model wrote the questions from the passages, so they share words with them. That helps keyword
+  search; people who ask in their own words will see less.
+- 50 questions is a small set, and it was also used to decide what to keep.
+- It measures finding a passage, not the quality of a report. A report still uses only the first 8
+  passages of one general search (TODO P1-30).
+- All 24 of these filings split into sections. Of 15 other large companies, Citigroup, Wells Fargo and
+  GE did not split fully; for those, the first 150,000 characters of the remaining text are stored too.
+
+```bash
+export SEC_USER_AGENT="<App> <your email>"      # the SEC requires a contact; no other key
+python -m src.evaluation.retrieval_bench        # the table above, about a minute on a laptop
+export CHROMA_PERSIST_DIR=./data/chroma_eval_sections OPENROUTER_API_KEY=not-used
+python -m src.evaluation.dataset ingest         # the same through the app's own index
+python -m src.evaluation.trust_eval retrieval
+```
 
 Retrieval and generation quality are measured, not asserted. Every numeric label is read
 out of one pinned SEC accession's XBRL company facts, so it traces to a filing rather
@@ -489,19 +518,11 @@ visible as a drop against the previous row. `python -m src.evaluation.benchmark`
 exits non-zero when a tracked metric falls more than 0.05 below the previous
 run, so the trend is gated and not only the absolute threshold.
 
-**Retrieval optimization was benchmark-driven.** The retriever and ingestion
-settings were tuned by rerunning the benchmark and keeping only changes that moved
-the objective metrics; non-improving changes were reverted:
-
-| Change | company precision@k | keyword recall |
-|---|---|---|
-| Baseline (MMR k=6, λ=0.7, 50k ingest) | 0.8167 | 0.6081 |
-| → similarity k=8 | 0.9125 | 0.7061 |
-| → + 150k ingestion (**shipped**) | **0.96–1.00** | **~0.79** |
-| Reverted: chunk 500, or 300k ingest | worse / no gain | — |
-
-Retrieval numbers carry ~±0.02 run-to-run variance (approximate HNSW index); the
-baseline→shipped improvement is well outside that band.
+**Older retrieval numbers.** In July 2026 the README led with company precision (0.96 to 1.00) and
+keyword recall (about 0.79) on questions about figures. They said little about finding a passage:
+search is limited to one company, so the first is always about 1, and the figures come from XBRL, not
+from the text. On that 168-question set the new search also does better: hit rate 0.61 to 0.82,
+keyword recall 0.71 to 0.80.
 
 Reproduce (deterministic metrics need no LLM; RAGAS needs a judge):
 
@@ -764,7 +785,7 @@ multiple API workers or replicas actually requires beyond this split.
 | `EVAL_MODEL` | Optional | The one model evaluations use, with no fallback. |
 | `REPORTS_DIR` | Optional | Finished reports. Defaults to `./data/reports`; `/data/reports` in Docker. |
 | `OPENROUTER_BASE_URL` | Optional | Defaults to `https://openrouter.ai/api/v1`. |
-| `CHROMA_PERSIST_DIR` | Optional | Defaults to `./data/chroma`. Set to `/data/chroma` in Docker. |
+| `CHROMA_PERSIST_DIR` | Optional | Defaults to `./data/chroma_sections`; `/data/chroma_sections` in Docker. An older `.env` that says `./data/chroma` keeps using the old index: change it. |
 | `SEC_USER_AGENT` | **Required** for EDGAR | `"<App> <your email>"`. SEC's policy asks for a real contact; there is no default. |
 | `LOG_LEVEL` | Optional | Defaults to `INFO`. |
 | `API_URL` | Optional | Read by the Streamlit UI. Defaults to `http://localhost:8000`; set to `http://api:8000` by the `split` compose profile. |

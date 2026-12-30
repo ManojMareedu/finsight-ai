@@ -10,24 +10,12 @@ Legend: **P0** = broken / blocking · **P1** = correctness, debt, must-do-soon �
 Last reviewed: **2026-12-29**. Phase 1 (a demo that reliably finishes a report) is merged in
 PR 25 and has been live since 2026-12-29.
 
-## Next: Phase 2, better retrieval, honestly measured (branch `retrieval`)
+## Phase 2, better retrieval (branch `retrieval`)
 
-Starting point on the 50 questions: evidence in index 0.72, found in the top 8 0.48. Four
-builds gave 0.48, 0.50, 0.50 and 0.52, so one or two questions of difference mean nothing.
+Done 2026-12-30: 0.92 in the top 8, from 0.52. Table and limits: README, Evaluation; WORKLOG.
 
-1. [ ] Recompute the starting numbers from a fresh index instead of copying them.
-2. [ ] Store Items 1, 1A, 1C, 7 and 7A in full, split by section, in a new index folder; keep
-   the old ones (P1-14).
-3. [ ] Add BM25 keyword search beside the current search; keep it only if it helps (P1-15).
-4. [ ] One table with every version, also those that did not help, with confidence ranges and
-   the commands to repeat it. Same 50 questions and evidence throughout.
-5. [ ] Replace the July headline numbers in the README (0.96-1.00 and ~0.79) with the
-   50-question results and their limits.
-
-Worth doing alongside, because they affect evaluation results: P1-24, P1-27, P2-14, P2-15.
-
-After Phase 2: signal stability (P1-26), major dependency upgrades (P2-8), a test on ten more
-companies, new features (P2-5) and a page redesign.
+Next candidates: P1-30 (reports use only one of the four searches), signal stability (P1-26), a test
+on more companies, dependency projects (P2-8, P2-21, P2-22), new features (P2-5), a page redesign.
 
 ---
 
@@ -148,14 +136,15 @@ companies, new features (P2-5) and a page redesign.
   fallback chain (`docs/model-selection.md`); empty and cut-off answers count as failures. The
   empty-answer rate on the 50 questions has not been re-measured (needs a judged-size run).
 
-- [ ] **P1-14 · Ingestion truncates the 10-K at 150k characters.** After the
+- [x] **P1-14 · Ingestion truncates the 10-K at 150k characters.** After the
   XBRL-header fix, 14/50 trust-set evidence spans (mostly Item 7 MD&A, 7A, 1C) are
   still never indexed. Ingest by section (Items 1, 1A, 1C, 7, 7A in full) instead of
-  a character prefix; gate it on `evidence_in_index` and `evidence_hit@8`.
+  a character prefix; gate it on `evidence_in_index` and `evidence_hit@8`. DONE 2026-12-30: 0.98.
 
-- [ ] **P1-15 · Ranking misses evidence that is indexed.** In-index 0.72 vs hit@8
+- [x] **P1-15 · Ranking misses evidence that is indexed.** In-index 0.72 vs hit@8
   0.48 after the fix: ~12 questions have their evidence in Chroma but not in the
   top 8 (MiniLM, pure dense). Try hybrid BM25 + dense or a reranker; gate on MRR.
+  DONE 2026-12-30: BM25 + dense, 0.92 in the top 8.
 
 - [ ] **P1-16 · No free judge passes calibration.** Nemotron Ultra ranks a grounded
   answer above the same answer with one planted fabrication only 75% of the time
@@ -245,6 +234,14 @@ Fixed ones are checked off in place.
   the copy in the image was in root's folder, where `appuser` could not find it. See WORKLOG.
 - [x] **P2-24 · sentence-transformers 5.6.0** (closes critical alert #18). DONE 2026-12-30: no other
   package changed and retrieval is the same. See WORKLOG.
+- [ ] **P1-30 · A report uses only one of its four searches.** `filing_agent` keeps the first 8
+  passages, which all come from the "revenue" search; the risk agent reads 5 of them. The risk,
+  competition and outlook searches are thrown away. Take some from each and measure the reports.
+- [ ] **P1-31 · Questions in a visitor's own words.** The 50 were written from the passages and share
+  words with them. Write a second set that does not, to see what keyword search is really worth.
+- [ ] **P2-25 · Sections of Citigroup, Wells Fargo and GE.** Wells Fargo keeps most text in a separate
+  exhibit (annual report), which is not downloaded.
+- [ ] **P2-26 · `langchain-chroma` is no longer used** by the app. Remove it with P2-8.
 - [ ] **P2-14 · `trust_eval run` does not check for missing filings** (`retrieval` does).
 - [ ] **P2-15 · `make trust-eval` runs no judge** when `judge_check.json` selected none,
   then overwrites the latest result without judged scores.
