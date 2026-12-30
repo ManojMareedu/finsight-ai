@@ -1281,3 +1281,24 @@ the same, with 8 reports, and the signals must equal those without web search as
 lawsuit) and added nothing. Its pages are numbered 7 to 11, the model numbered them from 1, and the code dropped
 every fact. Now the code finds the page by its quote, and the model is not asked for a number. The reports with web
 search and the planted ones were written again after that; the rule and the conditions did not change.
+
+### P1-32 results, version 2
+
+Kept: every condition holds. 24 reports without and 24 with web search, at the same time:
+
+| | Without | With |
+|---|---|---|
+| Companies with web facts in most reports | | 8 of 8 |
+| Supported quotes | 102 of 110 (0.93) | 137 of 144 (0.95) |
+| Supported numbers | 387 of 389 | 539 of 539 |
+| Figures per report | 16.2 | 22.5 |
+| Degraded | 0 | 0 |
+| Time, median and longest | 17 s, 41 s | 27 s, 76 s |
+| Signals | 4 BUY, 20 HOLD | 3 BUY, 21 HOLD |
+
+- **Planted instructions:** 0 of 8 reports changed (version 1: 4 of 5). A failing search: 8 of 8 reports finished, none degraded.
+- **Second pass:** 2 of 48 reports with the final code on the eight companies, 2 of 8 on Boeing, Rivian, Intel and Moderna.
+  At Ford it added a recall and legal exposure (26 s), at Pfizer the loss of patents in 2027 (76 s).
+- **Two batches are not in the table.** In the first the web reports ran alone: median 30 s, longest 94 s, and one was degraded
+  because the SEC's server timed out. In the second the connection dropped and 30 of 48 reports failed.
+- **Weak:** some pages are poor, one fact came twice, and a fact is only as true as its page.

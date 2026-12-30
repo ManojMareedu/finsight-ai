@@ -14,7 +14,7 @@ PR 25 and has been live since 2026-12-29.
 
 Done 2026-12-30: 0.92 in the top 8, from 0.52. Table and limits: README, Evaluation; WORKLOG.
 
-Next candidates: web search (P1-32), signal stability (P1-26), a test
+Next candidates: better web pages (P1-33), signal stability (P1-26), a test
 on more companies, dependency projects (P2-8, P2-21, P2-22), new features (P2-5), a page redesign.
 
 ---
@@ -238,10 +238,12 @@ Fixed ones are checked off in place.
   passages, which all come from the "revenue" search; the risk agent reads 5 of them. The risk,
   competition and outlook searches are thrown away. Take some from each and measure the reports.
   DONE 2026-12-30: 4.5 supported risk quotes per report, from 2.9 (`report_passages.md`).
-- [ ] **P1-32 · Web search is off everywhere.** There is no `TAVILY_API_KEY` on the Space, and the
-  `tavily` package is not in the lock, so a key alone would not switch it on. The second research pass
-  needs web results, so it never runs. And the risk step's 4,000 characters are already full of filing
-  text, so web text would be cut off. Decide: finish it, or remove it and its claims in the README.
+- [x] **P1-32 · Web search is off everywhere.** DONE 2026-12-30: basic search, at most 4 per report, read apart from
+  the steps that write the signal (`web_search.md`).
+- [ ] **P1-33 · Better web pages.** The search for risks finds essay and stock-tip sites, and general statements get
+  through as facts. Prefer news sites and company pages; drop facts that say the same thing twice.
+- [ ] **P2-28 · The second pass rarely fits on the Space.** It needs 130 of the 150 seconds left after the first pass, and
+  storing a new filing takes 10 to 29. It ran in 2 of 48 test reports. Decide if it is worth keeping.
 - [x] **P2-27 · Risks can be narrow.** DONE 2026-12-30: 2 passages of Management's Discussion about what got
   worse (`risk_passages.md`). JPMorgan names credit losses again and Pfizer its COVID-19 sales. Some topics
   went away in return (12 gained, 8 lost over 8 companies): the model writes 3 to 6 risks whatever it reads.

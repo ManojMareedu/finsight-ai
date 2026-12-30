@@ -34,12 +34,13 @@ Streamlit UI.
 
 ```
 POST /analyze  ──►  LangGraph workflow (src/graph/workflow.py)
-                     research ──► filing ──► risk ──┬─(score>=0.7 & iters<3 & web results & time)─► research (loop, max 3)
+                     research ──► filing ──► risk ──┬─(score>=0.7 & web pages & searches left & time)─► research (loop, once)
                                                     └─(else)────────────────► synthesis ──► END
 ```
 
 - **research_agent** (`src/agents/research_agent.py`) — optional Tavily web search
-  + financial metrics from **SEC EDGAR** (via `get_stock_info` → EDGAR XBRL, *not*
+  (`src/utils/web_search.py`: basic, 2 per pass, 4 per report, cached for a day) read by
+  `src/agents/web_reader.py` into checked `web_facts`, + financial metrics from **SEC EDGAR** (via `get_stock_info` → EDGAR XBRL, *not*
   yfinance despite the stale docstring). Emits `iterations: 1`.
 - **filing_agent** (`src/agents/filing_agent.py`) — on-demand SEC 10-K ingestion
   into ChromaDB (Items 1, 1A, 1C, 7 and 7A in full, `src/rag/sections.py`), then multi-query
@@ -52,7 +53,8 @@ POST /analyze  ──►  LangGraph workflow (src/graph/workflow.py)
   0–1 `risk_score` from a severity-weighted average.
 - **synthesis_agent** (`src/agents/synthesis_agent.py`) — `structured_chat`
   produces a schema-validated `DueDiligenceReport`, stamped with the real 10-K
-  filing date.
+  filing date. The code then adds `web_facts` and their links. **Never put web text, or what a model
+  wrote from it, into the risk or report prompt**: planted pages moved the signal in 4 of 5 reports.
 
 Supporting modules: `src/graph/state.py` (TypedDict + `Annotated[int, add]`
 reducer on `iterations`), `src/models/schemas.py` (Pydantic v2 report schema),
