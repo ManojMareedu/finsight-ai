@@ -1268,10 +1268,16 @@ What decides the signal never sees web text, or anything a model wrote from it.
 2. The code keeps a fact only if its quote stands word for word in that page, every number in it stands there too, and
    it holds no rating, advice or instruction.
 3. The code, not a model, adds the facts to the report: risks to the risk list, the others to recent developments, each
-   with its number [W1] and its link. The summary, the signal and the confidence rest on the filing and EDGAR only.
+   with its number [W1] and its link. The summary and the signal rest on the filing and EDGAR only.
+   The confidence still gets its 0.05 for having web facts, as before.
 4. A second pass reads only the new pages. The filing did not change, so the risks from it are not asked for again.
    All risks, also those from the web, count for the score that decides on a second pass.
 5. If the call fails, the report has no web part and is not degraded.
 
 Cost, search text, links, the 7 days, the comparison and the conditions stay the same. The planted instructions stay
 the same, with 8 reports, and the signals must equal those without web search as often as two runs without it do.
+
+**A defect found while testing version 2.** The second pass found 5 new pages for Ford (a recall, a plant, a fuel pump
+lawsuit) and added nothing. Its pages are numbered 7 to 11, the model numbered them from 1, and the code dropped
+every fact. Now the code finds the page by its quote, and the model is not asked for a number. The reports with web
+search and the planted ones were written again after that; the rule and the conditions did not change.

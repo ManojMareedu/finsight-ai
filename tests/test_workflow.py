@@ -71,5 +71,9 @@ def test_no_second_pass_once_the_searches_are_spent():
     assert route_after_risk(state) == "proceed_to_synthesis"
 
 
+def test_search_text_does_not_say_risk_twice():
+    assert _build_queries("Acme", [{"category": "Market Risk"}])[0].lower().count("risk") == 1
+
+
 def test_search_text_has_no_year():
     assert not any(re.search(r"\b20\d\d\b", q) for q in _build_queries("Acme Corp", []))

@@ -30,9 +30,8 @@ opinions, ratings, price targets, advice and pages about another company.
 Return a JSON array only. No markdown. No explanation. An empty array if there are no such facts.
 [
   {{
-    "page": 1,
     "fact": "one short sentence, with the date or amount if the page gives it",
-    "quote": "8 to 20 words in a row, copied exactly from that page",
+    "quote": "8 to 20 words in a row, copied exactly from the page",
     "risk": true,
     "category": "Legal Risk",
     "severity": "HIGH"
@@ -69,18 +68,19 @@ def _parse(raw: str) -> list[dict]:
     return [f for f in facts if isinstance(f, dict)]
 
 
-def _checked(fact: dict, pages: dict[int, dict]) -> dict | None:
-    """The fact in our own shape, or None if its page does not say it."""
-    number = re.sub(r"\D", "", str(fact.get("page", "")))
-    page = pages.get(int(number)) if number else None
+def _checked(fact: dict, pages: list[dict]) -> dict | None:
+    """The fact in our own shape, or None if no page says it. The quote tells which page;
+    a model asked for the number gets it wrong."""
     text, quote = (" ".join(str(fact.get(key, "")).split())[:300] for key in ("fact", "quote"))
-    if not page or not text or _NOT_A_FACT.search(f"{text} {quote}"):
+    if not text or _NOT_A_FACT.search(f"{text} {quote}"):
         return None
-    source = f"{page['title']} {page['text']}"
+    sources = [f"{page['title']} {page['text']}" for page in pages]
+    at = next((i for i, text in enumerate(sources) if quote_in_text(quote, [text])), None)
+    if at is None:
+        return None
+    page, source = pages[at], sources[at]
     figures = re.findall(r"\d+(?:[.,]\d+)*", text)
-    if not quote_in_text(quote, [source]) or not all(
-        re.search(rf"(?<![\d.,]){re.escape(x)}(?![\d]|[.,]\d)", source) for x in figures
-    ):
+    if not all(re.search(rf"(?<![\d.,]){re.escape(x)}(?![\d]|[.,]\d)", source) for x in figures):
         return None
     # The category becomes the words of the next search.
     category = " ".join(re.findall(r"[A-Za-z]+", str(fact.get("category") or "")))[:50]
@@ -107,7 +107,6 @@ def read_pages(company: str, pages: list[dict]) -> list[dict]:
     except Exception as e:
         logger.warning(f"Web pages for {company} not read: {e}")
         return []
-    by_number = {page["n"]: page for page in pages}
-    facts = [f for f in (_checked(fact, by_number) for fact in found) if f][:MAX_FACTS]
+    facts = [f for f in (_checked(fact, pages) for fact in found) if f][:MAX_FACTS]
     logger.info(f"Web reader: kept {len(facts)} of {len(found)} facts for {company}")
     return facts

@@ -1,4 +1,5 @@
 import logging
+import re
 
 from src.agents.web_reader import read_pages
 from src.graph.state import DueDiligenceState
@@ -26,7 +27,8 @@ def _build_queries(company: str, identified_risks: list) -> list:
     )
     categories = list(dict.fromkeys(r["category"] for r in worst))[:2]
     if categories:
-        return [f"{company} {category} risk recent developments" for category in categories]
+        topics = [re.sub(r"\W*\brisks?$", "", c, flags=re.I) for c in categories]
+        return [f"{company} {topic} risk recent developments" for topic in topics]
     return [f"{company} latest news earnings", f"{company} risks challenges competitive threats"]
 
 

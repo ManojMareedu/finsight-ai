@@ -136,8 +136,6 @@ def test_a_fact_needs_a_quote_and_numbers_that_stand_in_its_page(monkeypatch):
         {},
         {"quote": "it will pay 90 million dollars to settle the case"},
         {"fact": "Acme pays 26 million dollars."},
-        {"page": 2},
-        {"page": "x"},
         {"quote": "25 million"},
     )
     assert [(f["n"], f["quote"]) for f in kept] == [(1, QUOTE)]
@@ -164,6 +162,15 @@ def test_a_reader_that_fails_or_finds_nothing_leaves_the_report_without_web_fact
 
     monkeypatch.setattr(reader, "chat", down)
     assert reader.read_pages("Acme", _pages(PAGE)) == []
+
+
+def test_the_code_finds_the_page_of_a_fact(monkeypatch):
+    # Pages of a second pass start at 7 or so; the model numbered them from 1 again,
+    # and every fact of that pass was lost.
+    pages = [p | {"n": p["n"] + 6} for p in _pages("another page", PAGE)]
+    fact = {"page": 1, "fact": "Acme pays 25 million dollars.", "quote": QUOTE, "risk": True}
+    monkeypatch.setattr(reader, "chat", lambda *a, **_: json.dumps([fact]))
+    assert [f["n"] for f in reader.read_pages("Acme", pages)] == [8]
 
 
 def test_a_category_from_the_web_is_only_plain_words(monkeypatch):
