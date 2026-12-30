@@ -9,6 +9,7 @@ class DueDiligenceState(TypedDict):
 
     # Research agent outputs
     web_search_results: List[dict]  # pages: n, pass, title, url, text
+    web_facts: List[dict]  # what those pages state, checked: n, fact, quote, risk, ...
     web_searches: Annotated[int, add]  # reducer → searches made for this report
     financial_metrics: dict  # authoritative EDGAR figures — wins over LLM guesses
 

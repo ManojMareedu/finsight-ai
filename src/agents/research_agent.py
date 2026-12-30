@@ -1,5 +1,6 @@
 import logging
 
+from src.agents.web_reader import read_pages
 from src.graph.state import DueDiligenceState
 from src.utils.config import get_settings
 from src.utils.data_fetchers import get_financials_from_edgar, resolve_company
@@ -29,6 +30,11 @@ def _build_queries(company: str, identified_risks: list) -> list:
     return [f"{company} latest news earnings", f"{company} risks challenges competitive threats"]
 
 
+def _all_risks(state: DueDiligenceState) -> list[dict]:
+    from_web = [fact for fact in state.get("web_facts") or [] if fact["risk"]]
+    return list(state.get("identified_risks") or []) + from_web
+
+
 def _web_pages(company: str, state: DueDiligenceState) -> tuple[list[dict], int]:
     """Earlier pages plus this pass's new ones, numbered, and the searches made. Never
     raises: without a key, credits or an answer the report goes on without them."""
@@ -39,7 +45,7 @@ def _web_pages(company: str, state: DueDiligenceState) -> tuple[list[dict], int]
     if not settings.tavily_api_key:
         logger.info("Tavily API key not set — skipping web search")
         return pages, asked
-    for query in _build_queries(company, state.get("identified_risks", []))[: max(left, 0)]:
+    for query in _build_queries(company, _all_risks(state))[: max(left, 0)]:
         asked += 1
         try:
             found = search(query)
@@ -78,7 +84,9 @@ def research_agent(state: DueDiligenceState) -> dict:
 
     logger.info(f"Research agent running for {company} (ticker: {ticker}, CIK: {cik})")
 
+    before = len(state.get("web_search_results") or [])
     pages, asked = _web_pages(company, state)
+    facts = list(state.get("web_facts") or []) + read_pages(company, pages[before:])
 
     # --- EDGAR financial metrics (always runs, no API key needed) ---
     # This dict is authoritative — synthesis_agent overwrites the LLM's
@@ -92,6 +100,7 @@ def research_agent(state: DueDiligenceState) -> dict:
 
     return {
         "web_search_results": pages,
+        "web_facts": facts,
         "web_searches": asked,
         "financial_metrics": financial_metrics,
         "company_name": company,

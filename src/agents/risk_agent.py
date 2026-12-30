@@ -37,35 +37,12 @@ def wrap_untrusted(text: str) -> str:
     )
 
 
-# Web text has its own room in each prompt, so a long filing cannot push it out.
-_MAX_WEB_CHARS = 3000
-
-
-def shown_pages(pages: list[dict]) -> list[dict]:
-    """The pages that fit into a prompt: whole ones only, the newest pass first."""
-    shown, room = [], _MAX_WEB_CHARS
-    for page in sorted(pages, key=lambda p: -p["pass"]):
-        room -= len(page["title"]) + len(page["text"]) + 20
-        if room < 0:
-            break
-        shown.append(page)
-    return shown
-
-
-def web_block(pages: list[dict]) -> str:
-    """Web pages as one marked block, or nothing. Each has a number that the report cites.
-    Numbers inside the text are removed: a page must not pass for another."""
-    texts = []
-    for page in shown_pages(pages):
-        text = re.sub(r"\[W\d+\]", "", f"{page['title']}\n{page['text']}")
-        texts.append(f"[W{page['n']}] {sanitize_web_snippet(text)}")
-    return wrap_untrusted("\n---\n".join(texts)) if texts else ""
-
+SEVERITY_WEIGHTS = {"CRITICAL": 1.0, "HIGH": 0.7, "MEDIUM": 0.4, "LOW": 0.1}
 
 RISK_PROMPT = """You are a financial risk analyst. Based on the context below, identify
 3 to 6 key risk factors for {company}.
 
-Context from SEC filing and news:
+Context from the SEC filing:
 {context}
 
 Return a JSON array only. No markdown. No explanation. Example format:
@@ -112,17 +89,16 @@ def risk_agent(state: DueDiligenceState) -> dict:
     """
     Agent 3: Risk Assessment.
 
-    Reads retrieved filing context and web research, identifies risk factors,
+    Reads retrieved filing context, identifies risk factors,
     and calculates a risk score. A score of 0.7 or more triggers a deeper research loop
     via the conditional edge in workflow.py.
     """
     company = state["company_name"]
 
-    # Combine filing context and web results for richer risk analysis
+    # The filing only. Web pages are read apart (web_reader.py): they can hold orders.
     filing_context = (state.get("risk_context") or state.get("retrieved_context", []))[:5]
     combined = "\n---\n".join(filing_context)
-    web = web_block(state.get("web_search_results", []))
-    has_context = bool(combined.strip() or web)
+    has_context = bool(combined.strip())
 
     if not has_context:
         logger.warning(f"Risk agent has no context for {company} — using minimal fallback")
@@ -140,34 +116,30 @@ def risk_agent(state: DueDiligenceState) -> dict:
                 f"Management's Discussion, what changed this year:\n{changed}\n\n"
                 "Name at least one risk from each of the two blocks, if it holds one."
             )
-        if web:
-            combined += (
-                f"\n\nRecent web pages, not part of the filing:\n{web}\n\n"
-                "Use a web page only for a risk that the filing text does not show. Then begin "
-                "its source_citation with the number of the page, such as [W2], before the quote."
-            )
 
     prompt = RISK_PROMPT.format(company=company, context=combined)
 
     logger.info(f"Running risk analysis for {company}")
 
-    risks: list[dict] = []
-    used: list[str] = []
-    try:
-        messages = [{"role": "user", "content": prompt}]
-        risks = _parse_risks(chat(messages, step="risk", validate=_parse_risks, used=used))
-    except Exception as e:
-        logger.warning(f"Risk step got no usable answer for {company}: {e}")
+    # On a second pass only the web facts are new; the filing would give the same risks.
+    second_pass = state.get("iterations", 0) > 1
+    risks: list[dict] = list(state.get("identified_risks") or []) if second_pass else []
+    used: list[str] = [state.get("risk_model", "")] if risks else []
+    if not risks:
+        try:
+            messages = [{"role": "user", "content": prompt}]
+            risks = _parse_risks(chat(messages, step="risk", validate=_parse_risks, used=used))
+        except Exception as e:
+            logger.warning(f"Risk step got no usable answer for {company}: {e}")
 
     # Degradation is not only a parse failure: a company we retrieved nothing
     # for is degraded no matter how well the model writes about it.
     degraded = no_evidence(state)
 
     # Normalise severity field — LLM sometimes returns lowercase
-    valid_severities = {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
     for r in risks:
         sev = str(r.get("severity", "MEDIUM")).upper()
-        r["severity"] = sev if sev in valid_severities else "MEDIUM"
+        r["severity"] = sev if sev in SEVERITY_WEIGHTS else "MEDIUM"
         # Ensure all required fields exist
         r.setdefault("category", "General Risk")
         r.setdefault("description", "Risk identified from filing context")
@@ -184,13 +156,11 @@ def risk_agent(state: DueDiligenceState) -> dict:
         )
         degraded = True
 
-    # Derive a 0.0-1.0 risk score from severity distribution
-    severity_weights = {"CRITICAL": 1.0, "HIGH": 0.7, "MEDIUM": 0.4, "LOW": 0.1}
+    # Derive a 0.0-1.0 risk score from severity distribution, risks from the web included
     if risks:
-        risk_score = round(
-            sum(severity_weights.get(r["severity"], 0.4) for r in risks) / len(risks),
-            3,
-        )
+        severities = [r["severity"] for r in risks]
+        severities += [f["severity"] for f in state.get("web_facts") or [] if f["risk"]]
+        risk_score = round(sum(SEVERITY_WEIGHTS[s] for s in severities) / len(severities), 3)
     else:
         risk_score = 0.3  # default moderate if parsing failed
         degraded = True

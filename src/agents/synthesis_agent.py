@@ -3,17 +3,18 @@ import logging
 import re
 from typing import Any
 
-from src.agents.risk_agent import no_evidence, shown_pages, web_block, wrap_untrusted
+from src.agents.risk_agent import no_evidence, wrap_untrusted
 from src.graph.state import DueDiligenceState
 from src.models.schemas import (
     DueDiligenceReport,
     FinancialSnapshot,
     InvestmentSignal,
+    RiskFactor,
+    RiskLevel,
     WebSource,
 )
 from src.utils.data_fetchers import get_company_cik, get_latest_10k_date
 from src.utils.llm_client import structured_chat
-from src.utils.quotes import quote_in_text
 
 logger = logging.getLogger(__name__)
 
@@ -43,9 +44,6 @@ Data as of: {data_as_of} (most recent 10-K filing date — use this exact date a
 IMPORTANT: This report is based on SEC filings dated {data_as_of}. The analysis
 reflects the company's position as of that filing date, not today's date.
 
-Web Research:
-{web_context}
-
 Authoritative EDGAR figures (exact — use these numbers in your narrative;
 they are merged into key_metrics automatically, do not restate them there):
 {edgar_context}
@@ -67,10 +65,6 @@ Rules:
 - investment_signal: one of STRONG_BUY, BUY, HOLD, SELL, STRONG_SELL
 - confidence_score: 0.0 to 1.0 (this is recomputed from measurable signals afterward,
   but still provide your best estimate)
-- Web research holds numbered pages. End every statement that rests on one with its number,
-  such as [W2]. Statements from the filing or the EDGAR figures get no number. Where a page and
-  the filing disagree, the filing is right. Never write a link.
-- recent_developments: news from the web research first, if it holds any about this company
 - data_sources_used: SEC sources only (e.g. "SEC 10-K filing 2024-07-30", "EDGAR XBRL facts")
 - Base ALL claims only on provided context. Do not invent numbers.
 """
@@ -79,7 +73,7 @@ Rules:
 def _compute_confidence(
     financial_metrics: dict,
     retrieved_context: list,
-    web_search_results: list,
+    web_facts: list,
     degraded: bool,
     data_as_of: str,
 ) -> float:
@@ -103,7 +97,7 @@ def _compute_confidence(
 
     retrieval_depth = min(len(retrieved_context) / 8, 1.0)  # 8 = target chunk count
     risk_parse_ok = 0.0 if degraded else 1.0
-    web_search_present = 1.0 if web_search_results else 0.0
+    web_search_present = 1.0 if web_facts else 0.0
 
     score = (
         0.35 * edgar_completeness
@@ -145,45 +139,40 @@ def _abstention_report(company: str) -> DueDiligenceReport:
     )
 
 
-def _with_web_sources(report: DueDiligenceReport, state: DueDiligenceState) -> DueDiligenceReport:
-    """Number and list the web pages the report cites. A model's word is not taken for it:
-    links it wrote and numbers that do not exist go, and a risk quoted from a page gets
-    that page's number even if the model left it out."""
-    pages = {page["n"]: page for page in shown_pages(state.get("web_search_results", []))}
-    filing = [
-        text
-        for key in ("risk_context", "discussion_context", "retrieved_context")
-        for text in state.get(key) or []  # type: ignore[attr-defined]
+def _without_links(value: Any) -> Any:
+    """The model's answer without links and page numbers: those come from the code only."""
+    if isinstance(value, dict):
+        return {key: _without_links(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_without_links(item) for item in value]
+    if not isinstance(value, str):
+        return value
+    value = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", value)
+    return re.sub(r"<?(?:https?://|www\.)\S+|\[W\d+\]", "", value)
+
+
+def _add_web_facts(report: DueDiligenceReport, state: DueDiligenceState) -> None:
+    """Risks to the risk list, other facts to recent developments, each with its page number.
+    The signal is already written and never saw them."""
+    facts = _without_links(state.get("web_facts") or [])
+    report.risk_factors += [
+        RiskFactor(
+            category=f["category"],
+            description=f["fact"],
+            severity=RiskLevel(f["severity"]),
+            source_citation=f"[W{f['n']}] {f['quote']}",
+        )
+        for f in facts
+        if f["risk"]
     ]
-    cited: set[int] = set()
-
-    def numbers(match: re.Match) -> str:
-        real = [n for n in map(int, re.findall(r"\d+", match[0])) if n in pages]
-        cited.update(real)
-        return " ".join(f"[W{n}]" for n in real)
-
-    def clean(value: Any) -> Any:
-        if isinstance(value, dict):
-            return {key: clean(item) for key, item in value.items()}
-        if isinstance(value, list):
-            return [clean(item) for item in value]
-        if not isinstance(value, str):
-            return value
-        value = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", value)
-        value = re.sub(r"<?(?:https?://|www\.)\S+", "", value)
-        return re.sub(r"\[W\d+(?:[,; ]+W\d+)*\]", numbers, value)
-
-    for risk in report.risk_factors:
-        quote = risk.source_citation
-        if "[W" not in quote and not quote_in_text(quote, filing):
-            source = next((n for n, p in pages.items() if quote_in_text(quote, [p["text"]])), None)
-            if source:
-                risk.source_citation = f"[W{source}] {quote}"
-    report = DueDiligenceReport.model_validate(clean(report.model_dump(exclude={"web_sources"})))
+    news = [f"{f['fact']} [W{f['n']}]" for f in facts if not f["risk"]]
+    report.recent_developments = news + report.recent_developments
+    used = {f["n"] for f in facts}
     report.web_sources = [
-        WebSource(number=n, title=pages[n]["title"], url=pages[n]["url"]) for n in sorted(cited)
+        WebSource(number=page["n"], title=page["title"], url=page["url"])
+        for page in state.get("web_search_results") or []
+        if page["n"] in used
     ]
-    return report
 
 
 def synthesis_agent(state: DueDiligenceState) -> dict:
@@ -222,7 +211,6 @@ def synthesis_agent(state: DueDiligenceState) -> dict:
         "\n".join(f"{k}: {v}" for k, v in financial_metrics.items())
         or "No EDGAR figures available."
     )
-    web_context = web_block(state.get("web_search_results", []))
     filing_context = "\n---\n".join(state.get("retrieved_context", [])[:6])[:_MAX_CONTEXT_CHARS]
     risks = state.get("identified_risks", [])
 
@@ -238,7 +226,6 @@ def synthesis_agent(state: DueDiligenceState) -> dict:
         company=company,
         data_as_of=data_as_of,
         edgar_context=edgar_context,
-        web_context=web_context or "No web data available.",
         filing_context=(
             wrap_untrusted(filing_context) if filing_context else "No filing context available."
         ),
@@ -257,7 +244,8 @@ def synthesis_agent(state: DueDiligenceState) -> dict:
         schema=DueDiligenceReport,
         used=used,
     )
-    report = _with_web_sources(report, state)
+    report = DueDiligenceReport.model_validate(_without_links(report.model_dump()))
+    _add_web_facts(report, state)
     report.risk_model = state.get("risk_model", "")
     report.synthesis_model = used[-1] if used else ""
     report.generated_on = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
@@ -305,7 +293,7 @@ def synthesis_agent(state: DueDiligenceState) -> dict:
     report.confidence_score = _compute_confidence(
         financial_metrics=financial_metrics,
         retrieved_context=state.get("retrieved_context", []),
-        web_search_results=state.get("web_search_results", []),
+        web_facts=state.get("web_facts", []),
         degraded=state.get("degraded", False),
         data_as_of=data_as_of,
     )

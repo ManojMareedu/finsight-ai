@@ -1,5 +1,5 @@
 """Web search with Tavily's free plan. What comes back is a stranger's text: the agents
-put it into prompts as marked data only (see web_block in risk_agent)."""
+read it in a call of its own (src/agents/web_reader.py)."""
 
 import datetime
 from urllib.parse import urlsplit
