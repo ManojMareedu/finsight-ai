@@ -95,7 +95,7 @@ class Settings(BaseSettings):
 
     # Behaviour
     log_level: str = "INFO"
-    max_agent_iterations: int = 3
+    max_agent_iterations: int = 2
     # Uncached analyses allowed per UTC day across all visitors. One analysis
     # makes roughly 5-15 LLM calls; 40 keeps the Space well inside OpenRouter's
     # 1,000 free requests/day with headroom for retries and evaluation.

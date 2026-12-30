@@ -104,3 +104,9 @@ def test_a_second_pass_fits_in_100_seconds_and_skips_the_filing(monkeypatch):
 def test_the_risk_search_asks_for_events():
     asked = " ".join(_build_queries("Acme", []))
     assert "lawsuit" in asked and "competitive" not in asked
+
+
+def test_there_is_never_a_third_pass():
+    # Two worst risks of the same kind make one search, so searches can be left over.
+    state = {"risk_score": 0.9, "iterations": 2, "web_searches": 3, **WEB}
+    assert route_after_risk(state) == "proceed_to_synthesis"
