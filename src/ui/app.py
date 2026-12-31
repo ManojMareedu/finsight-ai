@@ -173,7 +173,7 @@ def render_report(report: dict, saved_from: str | None = None, asked_for: str = 
         for item in web_facts:
             # A stranger's words: nothing in them may count as formatting or as a link.
             kind = f"Possible risk, {item['category']}: " if item["risk"] else ""
-            text = re.sub(r"([^\w\s])", r"\\\1", kind + item["fact"])
+            text = re.sub(r"([!-/:-@\[-`{-~])", r"\\\1", kind + item["fact"])
             link = f"[{item['label']}]({quote(item['url'], safe=':/?&=%#~+,;@')})"
             st.markdown(f"• {text}  \n{link} ({item['event_date'] or 'date not given'})")
 

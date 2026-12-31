@@ -56,7 +56,7 @@ def test_the_signal_is_labelled_experimental_right_beside_it(monkeypatch):
 
 def _web_fact(**changes):
     fact = {
-        "fact": "It paid $5 to a](https://evil.example) *b*",
+        "fact": "It’s paid $5 to a](https://evil.example) *b*",
         "risk": True,
         "category": "Legal",
         "severity": "HIGH",
@@ -79,5 +79,7 @@ def test_web_facts_stand_apart_with_label_date_and_link(monkeypatch):
     assert len(lines) == 2
     for line in lines:
         assert "[Reported by x.example, not verified](https://x.example/a_%28b%29)" in line
-        assert "a](" not in line and "$5" not in line.replace(r"\$5", ""), "a stranger's text"
+        assert (
+            "It’s paid" in line and "a](" not in line and "$5" not in line.replace(r"\$5", "")
+        ), "a stranger's text"
     assert "date not given" in lines[0] and "December 1, 2026" in lines[1]
