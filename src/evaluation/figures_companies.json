@@ -1,0 +1,16 @@
+{
+  "Banks": ["JPM", "BAC", "WFC", "C", "USB", "PNC", "ZION", "GS"],
+  "Insurers": ["PGR", "ALL", "MET", "TRV", "AFL", "BRK-B", "AIG"],
+  "Other finance": ["V", "AXP", "SCHW", "BLK"],
+  "Energy": ["XOM", "CVX", "COP", "SLB", "VLO", "DVN", "KMI"],
+  "Retail": ["WMT", "COST", "TGT", "HD", "KR", "DG", "BBY", "AMZN"],
+  "Utilities": ["NEE", "DUK", "SO", "AEP", "EXC", "AWK"],
+  "Technology": ["AAPL", "MSFT", "NVDA", "ORCL", "INTC", "CSCO", "IBM"],
+  "Media and telecom": ["GOOGL", "NFLX", "VZ", "DIS", "CMCSA"],
+  "Health care": ["JNJ", "PFE", "MRNA", "UNH", "CVS", "ABT"],
+  "Industry and transport": ["CAT", "BA", "GE", "UPS", "DAL", "DE", "R"],
+  "Food and household": ["KO", "PG", "HRL", "GIS", "TSN", "MO", "CHD"],
+  "Materials": ["NUE", "DOW", "LIN"],
+  "Real estate": ["O", "PLD", "SPG", "AMT"],
+  "Cars and clothing": ["F", "GM", "TSLA", "RIVN", "CROX", "SHOO"]
+}
