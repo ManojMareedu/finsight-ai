@@ -98,3 +98,11 @@ def test_the_pdf_shows_the_year_of_the_figures_and_what_is_missing():
     }
     text = " ".join(re.findall(r"\((.*?)\) Tj", _pdf_text(generate_pdf(report))))
     assert "fiscal_year_end 2026-10-25" in text and "revenue not available" in text
+
+
+def test_the_pdf_says_beside_the_summary_that_ai_wrote_it():
+    printed = re.findall(r"\((.*?)\) Tj", _pdf_text(generate_pdf(_hostile_report())))
+    text = " ".join(" ".join(printed).split())
+    note = "Written by AI from the filing. The text can contain mistakes. The key figures are "
+    assert text.index("Executive Summary") < text.index(note + "taken from SEC data.")
+    assert text.index(note) < text.index("Financial Snapshot")
