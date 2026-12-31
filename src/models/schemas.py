@@ -93,6 +93,12 @@ class DueDiligenceReport(BaseModel):
         )
     )
 
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def signal_note(self) -> str:
+        """Goes with the signal in the API and the downloaded JSON; the page and PDF print it."""
+        return SIGNAL_NOTE
+
 
 # A company name or ticker, not free text: letters, digits, spaces and the
 # punctuation real issuer names use ("Johnson & Johnson", "Berkshire Hathaway
@@ -130,7 +136,7 @@ class AnalyzeResponse(BaseModel):
     processing_time_seconds: float
 
 
-# Shown right beside every signal, on the page and in the PDF.
+# Goes with every signal: on the page, in the PDF and in the API.
 SIGNAL_NOTE = (
     "Experimental. This signal can change between runs and has not been checked against "
     "real outcomes. Not investment advice."

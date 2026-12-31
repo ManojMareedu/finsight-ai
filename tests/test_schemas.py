@@ -71,3 +71,9 @@ def test_analyze_request_defaults():
     req = AnalyzeRequest(company_name="Apple")
     assert req.include_pdf is False
     assert req.company_ticker is None
+
+
+def test_the_signal_is_marked_experimental_in_the_api_too():
+    report = DueDiligenceReport(**_valid_report_kwargs())
+    assert report.model_dump()["signal_note"].startswith("Experimental. This signal can change")
+    assert "signal_note" not in str(DueDiligenceReport.model_json_schema()), "not for the model"
