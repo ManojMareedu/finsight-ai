@@ -348,19 +348,17 @@ def run_pipeline(company: str, ticker: str = "") -> dict:
     return {
         "company": company,
         "report": final.get("final_report"),
-        # Everything the two model steps were given.
+        # Everything the two model steps were given. They never see web pages.
         "contexts": list(
             dict.fromkeys(
                 final.get("retrieved_context", [])
                 + final.get("risk_context", [])
                 + final.get("discussion_context", [])
-                + [page["text"] for page in final.get("web_search_results", [])]
             )
         ),
         # Risk citations are copied from these, so they are scored against these only.
         "risk_contexts": (final.get("risk_context") or final.get("retrieved_context", []))
-        + final.get("discussion_context", [])
-        + [page["text"] for page in final.get("web_search_results", [])],
+        + final.get("discussion_context", []),
         "degraded": final.get("degraded", False),
         "seconds": round(time.perf_counter() - started, 2),
     }

@@ -9,9 +9,7 @@ from src.models.schemas import (
     DueDiligenceReport,
     FinancialSnapshot,
     InvestmentSignal,
-    RiskFactor,
-    RiskLevel,
-    WebSource,
+    WebFact,
 )
 from src.utils.data_fetchers import get_company_cik, get_latest_10k_date
 from src.utils.llm_client import structured_chat
@@ -73,14 +71,15 @@ Rules:
 def _compute_confidence(
     financial_metrics: dict,
     retrieved_context: list,
-    web_facts: list,
     degraded: bool,
     data_as_of: str,
 ) -> float:
     """
     Confidence score derived from measurable signals instead of a free LLM's
-    unfounded self-rating. Weighted sum of five signals that already exist in
+    unfounded self-rating. Weighted sum of four signals that already exist in
     state; weights are named below and sum to 1.0.
+
+    Web pages do not count: nobody checked what they say.
 
     The weights are a fixed heuristic, not calibrated against outcomes —
     revisit if we ever have labeled report quality to fit them against.
@@ -97,14 +96,9 @@ def _compute_confidence(
 
     retrieval_depth = min(len(retrieved_context) / 8, 1.0)  # 8 = target chunk count
     risk_parse_ok = 0.0 if degraded else 1.0
-    web_search_present = 1.0 if web_facts else 0.0
 
     score = (
-        0.35 * edgar_completeness
-        + 0.25 * freshness
-        + 0.20 * retrieval_depth
-        + 0.15 * risk_parse_ok
-        + 0.05 * web_search_present
+        0.40 * edgar_completeness + 0.25 * freshness + 0.20 * retrieval_depth + 0.15 * risk_parse_ok
     )
     return round(min(max(score, 0.0), 1.0), 3)
 
@@ -151,27 +145,18 @@ def _without_links(value: Any) -> Any:
     return re.sub(r"<?(?:https?://|www\.)\S+|\[W\d+\]", "", value)
 
 
-def _add_web_facts(report: DueDiligenceReport, state: DueDiligenceState) -> None:
-    """Risks to the risk list, other facts to recent developments, each with its page number.
-    The signal is already written and never saw them."""
-    facts = _without_links(state.get("web_facts") or [])
-    report.risk_factors += [
-        RiskFactor(
-            category=f["category"],
-            description=f["fact"],
-            severity=RiskLevel(f["severity"]),
-            source_citation=f"[W{f['n']}] {f['quote']}",
+def _web_facts(state: DueDiligenceState) -> list[WebFact]:
+    """The web items of the report, apart from everything the filing says. The signal is
+    already written and never saw them."""
+    pages = {page["n"]: page for page in state.get("web_search_results") or []}
+    return [
+        WebFact(
+            **{key: f[key] for key in ("fact", "quote", "risk", "category", "severity")},
+            event_date=f["date"] or "date not given",
+            title=pages[f["n"]]["title"],
+            url=pages[f["n"]]["url"],
         )
-        for f in facts
-        if f["risk"]
-    ]
-    news = [f"{f['fact']} [W{f['n']}]" for f in facts if not f["risk"]]
-    report.recent_developments = news + report.recent_developments
-    used = {f["n"] for f in facts}
-    report.web_sources = [
-        WebSource(number=page["n"], title=page["title"], url=page["url"])
-        for page in state.get("web_search_results") or []
-        if page["n"] in used
+        for f in _without_links(state.get("web_facts") or [])
     ]
 
 
@@ -245,7 +230,7 @@ def synthesis_agent(state: DueDiligenceState) -> dict:
         used=used,
     )
     report = DueDiligenceReport.model_validate(_without_links(report.model_dump()))
-    _add_web_facts(report, state)
+    report.web_facts = _web_facts(state)
     report.risk_model = state.get("risk_model", "")
     report.synthesis_model = used[-1] if used else ""
     report.generated_on = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
@@ -293,7 +278,6 @@ def synthesis_agent(state: DueDiligenceState) -> dict:
     report.confidence_score = _compute_confidence(
         financial_metrics=financial_metrics,
         retrieved_context=state.get("retrieved_context", []),
-        web_facts=state.get("web_facts", []),
         degraded=state.get("degraded", False),
         data_as_of=data_as_of,
     )

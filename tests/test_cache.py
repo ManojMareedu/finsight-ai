@@ -8,12 +8,14 @@ entry instead of it going stale on a timer (or serving forever)."""
 
 import collections
 import datetime
+import json
 
 import fastapi
 import pytest
 from fastapi.testclient import TestClient
 
 import src.api.routes.analyze as analyze_module
+from src.utils import report_store
 
 _REPORT = {
     "company_name": "Apple",
@@ -148,8 +150,8 @@ def test_a_report_with_web_pages_is_written_again_after_a_week(
     monkeypatch, client, days, sources, again
 ):
     written = datetime.datetime.now(datetime.timezone.utc).date() - datetime.timedelta(days=days)
-    page = {"number": 1, "title": "t", "url": "https://x.example/1"}
-    report = _REPORT | {"generated_on": f"{written}", "web_sources": [page] if sources else []}
+    page = {"fact": "f", "risk": False, "category": "c", "url": "https://x.example/1"}
+    report = _REPORT | {"generated_on": f"{written}", "web_facts": [page] if sources else []}
     calls = []
     monkeypatch.setattr(
         analyze_module.workflow, "invoke", lambda s: calls.append(1) or {"final_report": report}
@@ -158,3 +160,12 @@ def test_a_report_with_web_pages_is_written_again_after_a_week(
     for _ in range(2):
         assert client.post("/analyze", json={"company_name": "Apple"}).status_code == 200
     assert len(calls) == again
+
+
+def test_a_saved_report_from_before_the_labels_is_not_used(tmp_path):
+    """It has web claims among the filing's risks, without the words "not verified"."""
+    (tmp_path / "saved").mkdir()
+    page = {"number": 1, "title": "t", "url": "https://x.example/1"}
+    for old, usable in (({"web_sources": [page]}, False), ({"web_sources": []}, True)):
+        (tmp_path / "saved" / "320193.json").write_text(json.dumps(_REPORT | old))
+        assert (report_store.load("320193") is not None) == usable

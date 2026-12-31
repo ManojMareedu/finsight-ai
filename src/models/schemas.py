@@ -2,8 +2,9 @@
 import datetime
 from enum import Enum
 from typing import Optional
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, computed_field, field_validator
 from pydantic.json_schema import SkipJsonSchema
 
 
@@ -41,10 +42,24 @@ class FinancialSnapshot(BaseModel):
     )
 
 
-class WebSource(BaseModel):
-    number: int  # the report's text cites it as [W<number>]
-    title: str
+class WebFact(BaseModel):
+    """What a web page says. Nobody checked that it is true, so it always carries its label
+    and never stands among what the filing says."""
+
+    fact: str
+    risk: bool  # bad news for the company
+    category: str
+    severity: RiskLevel = RiskLevel.MEDIUM
+    event_date: str = "date not given"
+    quote: str = ""  # the words of the page
+    title: str = ""
     url: str = Field(pattern=r"^https?://\S+$")
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def label(self) -> str:
+        site = (urlsplit(self.url).hostname or "").removeprefix("www.")
+        return f"Reported by {site}, not verified"
 
 
 class DueDiligenceReport(BaseModel):
@@ -68,7 +83,7 @@ class DueDiligenceReport(BaseModel):
     risk_model: SkipJsonSchema[str] = ""
     synthesis_model: SkipJsonSchema[str] = ""
     generated_on: SkipJsonSchema[str] = ""  # UTC date the report was written
-    web_sources: SkipJsonSchema[list[WebSource]] = []  # links from the search, never a model
+    web_facts: SkipJsonSchema[list[WebFact]] = []  # added by the code, never by the writing model
     disclaimer: str = Field(
         default=(
             "This report is AI-generated based on the most recent SEC 10-K filing available. "
@@ -77,6 +92,12 @@ class DueDiligenceReport(BaseModel):
             "This does not constitute financial advice."
         )
     )
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def signal_note(self) -> str:
+        """Goes with the signal in the API and the downloaded JSON; the page and PDF print it."""
+        return SIGNAL_NOTE
 
 
 # A company name or ticker, not free text: letters, digits, spaces and the
@@ -115,10 +136,17 @@ class AnalyzeResponse(BaseModel):
     processing_time_seconds: float
 
 
-# Shown right beside every signal, on the page and in the PDF.
+# Goes with every signal: on the page, in the PDF and in the API.
 SIGNAL_NOTE = (
     "Experimental. This signal can change between runs and has not been checked against "
     "real outcomes. Not investment advice."
+)
+
+# Over the web items, on the page and in the PDF.
+WEB_HEADING = "From the web, not verified"
+WEB_NOTE = (
+    "What these pages say, not what the SEC filing says. FinSight has not checked whether it is "
+    "true. The summary, the signal and the confidence score do not use it."
 )
 
 

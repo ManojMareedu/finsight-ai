@@ -1,14 +1,20 @@
 import logging
 import re
+import time
+from functools import partial
 
 from src.agents.web_reader import read_pages
 from src.graph.state import DueDiligenceState
 from src.utils.config import get_settings
 from src.utils.data_fetchers import get_financials_from_edgar, resolve_company
+from src.utils.deadline import call_with_limit, remaining, report_deadline
 from src.utils.web_search import search
 
 logger = logging.getLogger(__name__)
 
+
+# Asking for "risks and challenges" finds essays; events are in the news.
+EVENTS = "lawsuit investigation recall job cuts"
 
 _SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
 
@@ -29,7 +35,7 @@ def _build_queries(company: str, identified_risks: list) -> list:
     if categories:
         topics = [re.sub(r"\W*\brisks?$", "", c, flags=re.I) for c in categories]
         return [f"{company} {topic} risk recent developments" for topic in topics]
-    return [f"{company} latest news earnings", f"{company} risks challenges competitive threats"]
+    return [f"{company} latest news earnings", f"{company} {EVENTS}"]
 
 
 def _all_risks(state: DueDiligenceState) -> list[dict]:
@@ -50,7 +56,8 @@ def _web_pages(company: str, state: DueDiligenceState) -> tuple[list[dict], int]
     for query in _build_queries(company, _all_risks(state))[: max(left, 0)]:
         asked += 1
         try:
-            found = search(query)
+            limit = min(settings.web_search_timeout_s, remaining())
+            found = call_with_limit(partial(search, query, company), limit)
         except Exception as e:
             # The type only: the message could repeat the request and its key. The next
             # search would most likely fail the same way.
@@ -87,14 +94,25 @@ def research_agent(state: DueDiligenceState) -> dict:
     logger.info(f"Research agent running for {company} (ticker: {ticker}, CIK: {cik})")
 
     before = len(state.get("web_search_results") or [])
-    pages, asked = _web_pages(company, state)
-    facts = list(state.get("web_facts") or []) + read_pages(company, pages[before:])
+    facts = list(state.get("web_facts") or [])
+    started = time.monotonic()
+    with report_deadline(min(remaining(), get_settings().web_pass_s)):
+        pages, asked = _web_pages(company, state)
+        facts += read_pages(company, pages[before:], known=facts)
+    second_pass = state.get("iterations", 0) > 0
+    logger.info(
+        f"Web part of pass {2 if second_pass else 1}: {time.monotonic() - started:.1f}s, "
+        f"{len(facts)} facts, {remaining():.0f}s left for {company}"
+    )
 
-    # --- EDGAR financial metrics (always runs, no API key needed) ---
+    # --- EDGAR financial metrics (no API key needed; a second pass has them already) ---
     # This dict is authoritative — synthesis_agent overwrites the LLM's
     # key_metrics with it rather than trusting a free model to re-extract
     # numbers from prose (see synthesis_agent.py).
-    financial_metrics = get_financials_from_edgar(cik)
+    if second_pass:
+        financial_metrics = state.get("financial_metrics") or {}
+    else:
+        financial_metrics = get_financials_from_edgar(cik)
     if financial_metrics:
         logger.info(f"EDGAR metrics for {ticker} (CIK {cik}): {financial_metrics}")
     else:

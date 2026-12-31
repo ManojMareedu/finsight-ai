@@ -12,6 +12,13 @@ from src.utils.deadline import remaining
 
 logger = logging.getLogger(__name__)
 
+SPARE_S = 5  # for the steps of a second pass that wait for nobody
+
+
+def route_after_research(state: DueDiligenceState) -> str:
+    """A second pass brings only new web facts, so it does not search the filing again."""
+    return "risk" if state.get("iterations", 0) > 1 else "filing"
+
 
 def route_after_risk(state: DueDiligenceState) -> str:
     """
@@ -35,7 +42,7 @@ def route_after_risk(state: DueDiligenceState) -> str:
         and iterations < settings.max_agent_iterations
         and state.get("web_search_results")
         and state.get("web_searches", 0) < settings.web_searches_per_report
-        and remaining() > 2 * settings.llm_chain_timeout_s
+        and remaining() > settings.web_pass_s + settings.llm_chain_timeout_s + SPARE_S
     ):
         logger.info(f"Risk score {risk_score}, iterations={iterations}: looping back to research")
         return "needs_deeper_research"
@@ -49,7 +56,7 @@ def build_workflow():
 
     Flow:
         research -> filing -> risk ---[low risk]---> synthesis -> END
-                                  \--[high risk]--> research (loop, max 3x)
+                                  \--[high risk]--> research -> risk (once)
     """
     graph = StateGraph(DueDiligenceState)
 
@@ -63,7 +70,7 @@ def build_workflow():
     graph.set_entry_point("research")
 
     # Fixed edges
-    graph.add_edge("research", "filing")
+    graph.add_conditional_edges("research", route_after_research, ["filing", "risk"])
     graph.add_edge("filing", "risk")
 
     # Conditional edge after risk

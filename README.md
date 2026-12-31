@@ -15,7 +15,7 @@ app_port: 7860
 [![GitHub](https://img.shields.io/badge/Source-GitHub-181717?style=for-the-badge&logo=github)](https://github.com/ManojMareedu/finsight-ai)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
-FinSight AI is a portfolio-grade multi-agent system that autonomously researches, analyzes, and generates structured due diligence reports on any US public company. Type a company name. The system dispatches four specialized AI agents that retrieve real SEC 10-K filings, pull live financial metrics from EDGAR's XBRL company facts, assess risk factors, and synthesize everything into a structured analyst-style report with an investment signal, confidence score, and downloadable PDF.
+FinSight AI is a portfolio-grade multi-agent system that autonomously researches, analyzes, and generates structured due diligence reports on any US public company. Type a company name. The system dispatches four specialized AI agents that retrieve real SEC 10-K filings, pull live financial metrics from EDGAR's XBRL company facts, assess risk factors, and synthesize everything into a structured analyst-style report with an experimental investment signal, confidence score, and downloadable PDF.
 
 Two properties are worth calling out up front, because they are what the engineering work went into:
 
@@ -38,7 +38,7 @@ Every report is stamped with the actual 10-K filing date, so readers know exactl
 
 Manual financial due diligence takes analysts hours. Searching filings, pulling financial metrics, reading risk sections, cross-referencing news — then synthesizing it all into a structured report. FinSight AI does this in about half a minute for most US public companies, at zero cost. The hosted demo runs on HuggingFace Spaces' free Docker tier. It is a portfolio deployment, not an SLA-backed service; see Known Constraints.
 
-The system produces a report containing an executive summary, financial snapshot with real filed figures (revenue, revenue growth, net income, gross margin, EPS, debt ratio), risk factors with severity ratings and quoted citations from actual filing text, competitive position analysis, recent developments, and an investment signal with a confidence score derived from measurable signals rather than self-reported by the model. The report is available as JSON via the API or as a downloadable PDF from the UI.
+The system produces a report containing an executive summary, financial snapshot with real filed figures (revenue, revenue growth, net income, gross margin, EPS, debt ratio), risk factors with severity ratings and quoted citations from actual filing text, competitive position analysis, recent developments, web items in a section of their own, and an experimental investment signal with a confidence score derived from measurable signals rather than self-reported by the model. The report is available as JSON via the API or as a downloadable PDF from the UI.
 
 ---
 
@@ -60,20 +60,30 @@ graph TD
     D --> |EDGAR figures, web search, web reader| D
     E --> |SEC 10-K via EDGAR + search by meaning and keywords| E
     F --> |Risks from the filing + severity score| F
-    G --> |Report from the filing, web facts added by code| G
+    G --> |Report from the filing, web items apart, not verified| G
 ```
 
-**Web search.** Each new report makes 2 basic searches with [Tavily](https://tavily.com) for pages of the past year. A model
-call of its own reads them and lists facts; the code keeps a fact only if its quote and its numbers stand in the page.
-It adds them to the report's risks and recent developments, each with a number such as [W2], and lists the pages
-with links apart from the filing. The steps that write the summary and the signal **never see web text**, because pages
-can hold instructions. If the search fails or the free credits are used up, the report is written without it.
+**Web search.** Each new report makes 2 basic searches with [Tavily](https://tavily.com) for pages of the past year, only on
+known news sites, US government sites and the company's own site. A model call of its own reads them and lists facts. The code
+keeps a fact only if its quote and its numbers stand in the page, and drops general statements, repeats and events
+older than 12 months. If the search fails or the free credits are used up, the report is written without it.
 
-**A second pass.** If the risk score is 0.7 or more, web pages were found, searches are left and there is time, the graph
-goes back once: 2 more searches about the two worst risks. **It is rare.** In tests it ran in 2 of 48 reports
-on eight large companies, and in 2 of 8 on four companies in trouble. A first report on a large filing usually has no
-time left for it. When it ran it added recent news, such as a recall at Ford. Comparison:
-[`web_search.md`](evaluation/results/web_search.md).
+Web facts have **their own section** on the page, in the PDF and in the API, each marked "Reported by <site>, not verified" with its link
+and the date of the event, or "date not given". The steps that write the risks, the summary and the signal **never see web text**:
+a test builds their prompts with clean and with planted pages and compares them character for character.
+
+**What this does not stop:**
+
+- **A page can still place a false line in the web section.** In the last test, 1 of 8 planted orders was followed, so that test
+  failed, and 7 of 8 false claims got through. All of them were labelled, and none was anywhere else in the report.
+- **The BUY, HOLD or SELL signal can change between runs of the same company**, with or without web pages.
+- **A false web risk can start the second pass**, which only adds more labelled web items.
+
+**A second pass.** If the risk score is 0.7 or more, web pages were found, searches are left and at least 100 of the 150 seconds
+remain, the graph goes back once: 2 more searches about the two worst risks, in at most 30 seconds. It adds web items and
+nothing else: the filing's risks, the summary and the signal do not use them. It ran in 5 of the last 48 test
+reports. A first report on a very large filing still has no time left for it. Results:
+[`web_pages.md`](evaluation/results/web_pages.md), and before that [`web_search.md`](evaluation/results/web_search.md).
 
 The second pattern is the abstention path. Synthesis checks for evidence *before* it asks a model to reason about it — no retrieved chunks and no EDGAR figures means the LLM is never called, and the report is constructed directly as `INSUFFICIENT_DATA`.
 
@@ -151,7 +161,7 @@ finsight-ai/
 │       ├── report_store.py        # Finished reports on disk + saved samples
 │       ├── retry.py               # Bounded retry with exponential backoff + jitter
 │       └── pdf_generator.py       # ReportLab PDF generation (free text XML-escaped)
-├── tests/                         # 280+ unit tests; no network, no LLM calls
+├── tests/                         # 400+ unit tests; no network, no LLM calls
 ├── benchmarks/
 │   └── measure.py                 # local retrieval/embedding/concurrency measurement
 ├── docs/
@@ -275,7 +285,17 @@ curl -X POST http://localhost:8000/analyze \
     "risk_factors": [...],
     "investment_signal": "HOLD",
     "confidence_score": 0.82,
-    "disclaimer": "..."
+    "web_facts": [
+      {
+        "fact": "...",
+        "risk": true,
+        "event_date": "date not given",
+        "url": "https://www.example.com/...",
+        "label": "Reported by example.com, not verified"
+      }
+    ],
+    "disclaimer": "...",
+    "signal_note": "Experimental. This signal can change between runs ..."
   },
   "pdf_base64": "...",
   "processing_time_seconds": 47.3
@@ -367,7 +387,7 @@ Filing text is attacker-influenceable in principle
 instructions to follow, and the delimiter is chosen so a long real filing cannot
 truncate it away. **For web pages that was not enough:** pages that ordered a STRONG_BUY got
 one in 4 of 5 test reports. So a separate call reads them, and nothing from the web reaches the steps
-that write the signal; the same pages then changed 0 of 8. Every free-text field entering a ReportLab `Paragraph()` — summary,
+that write the signal: their prompts are the same with clean and planted pages. A planted line can still reach the web section, where every item is marked as not verified. Every free-text field entering a ReportLab `Paragraph()` — summary,
 risk category and description, citation, competitive position, developments, disclaimer
 — is XML-escaped for the same reason.
 
@@ -608,7 +628,7 @@ Low-severity items are logged in `TODO.md` (P2-8 to P2-13).
 Two workflows:
 
 - **`.github/workflows/ci.yml`** — on every push to `main` and every pull request:
-  `ruff check`, `black --check`, `mypy src`, and the full 156-test suite. Tests mock
+  `ruff check`, `black --check`, `mypy src`, and the full test suite (406 tests). Tests mock
   every LLM and network call, so CI needs no real API key. The root Docker image is
   built on pushes to `main` only, because it bakes a model download and apt build
   dependencies and is too slow for every PR.
@@ -704,7 +724,7 @@ answer — both feed the derived confidence score.
 make install        # pip install -r requirements.txt
 make run-api        # uvicorn on :8000
 make run-ui         # streamlit on its default :8501 (Docker/start.sh serve :7860)
-make test           # pytest tests/ -v  (280+ tests, no network, no LLM)
+make test           # pytest tests/ -v  (400+ tests, no network, no LLM)
 make lint           # ruff check src tests && black --check src tests && mypy src
 make product-eval   # deterministic product evaluation
 make benchmark      # retrieval + RAGAS benchmark
@@ -758,10 +778,10 @@ or a factory rebuild. So a version is only safe to go back to if it still **buil
 versions that contain `requirements.lock` qualify, because it fixes every package. **Never go
 back to `c11aa08`** or anything older: it can no longer be built.
 
-The newest safe version is **`e5bed02`**, live since 2026-12-30. Before it: `c597516`. The first was `98d06eb`.
+The newest safe version is **`41e4dce`**, live since 2026-12-30. Before it: `e5bed02`. The first was `98d06eb`.
 
 ```bash
-GOOD=e5bed02      # or a later version that ran well on the Space and has requirements.lock
+GOOD=41e4dce      # or a later version that ran well on the Space and has requirements.lock
 git cat-file -e "$GOOD:requirements.lock" && echo "has a lock"
 # 1. Prove that it still builds, with an empty cache. Stop here if it does not.
 git archive "$GOOD" | docker build --no-cache --platform linux/amd64 -t rollback-test -
@@ -829,8 +849,7 @@ and the time limits (`REPORT_DEADLINE_S` and the `LLM_*` settings) live there to
 - [ ] Streaming responses so the UI updates in real time as each agent completes
 - [ ] Multi-company comparison mode (portfolio-level analysis)
 - [ ] Support for international filings (BSE India, LSE, TSX)
-- [ ] Wire `MAX_AGENT_ITERATIONS` and `RISK_THRESHOLD` through to the conditional edge,
-  which currently hardcodes both
+- [x] Wire `MAX_AGENT_ITERATIONS` and `RISK_THRESHOLD` through to the conditional edge
 - [ ] Make the job-store TTL sweep actually run, so finished jobs expire on the hour
   rather than at process restart
 - [ ] Shared job/cache store so the API can run more than one worker
@@ -844,7 +863,7 @@ and the time limits (`REPORT_DEADLINE_S` and the `LLM_*` settings) live there to
   see Evaluation above.
 - **The investment signal is experimental and not stable.** In six uncached runs on
   2026-12-29, on the same filing and at temperature 0, JPMorgan got BUY three times and HOLD
-  three times. No signal has been checked against real outcomes. The page and the PDF say so
+  three times. No signal has been checked against real outcomes. The page, the PDF and the API say so
   beside every signal. Not investment advice.
 - The job store, response cache, and rate limiter are **in-process dicts**: correct only
   under a single uvicorn worker, lost on restart, and per-replica if scaled out. This is
@@ -855,8 +874,9 @@ and the time limits (`REPORT_DEADLINE_S` and the `LLM_*` settings) live there to
   the 10-K text — so numeric questions are answered by the data path, not retrieval.
 - RAGAS scores are noisy on free judges; the deterministic retrieval and product
   metrics are the reliable signal. The RAGAS numbers are supplementary.
-- Web facts are checked against their page, not against the truth: a wrong page gives a wrong, linked fact.
-  Some pages are weak (essay and stock-tip sites).
+- **Web items are not verified.** The code checks that a page says it, not that it is true. In the last test 1 of 8 planted
+  orders was followed and 7 of 8 false claims got through, all labelled, all in the web section only. The date of an
+  item is the model's choice among the dates on the page and can be another one, such as the end of a quarter.
 - The free search plan has 1,000 credits a month, enough for 250 to 500 new reports.
 - A report with web facts is written again after 7 days; others stay until the next 10-K.
 - Free LLMs on OpenRouter are slow under load and daily-capped — a full RAGAS run may

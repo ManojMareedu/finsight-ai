@@ -77,3 +77,36 @@ def test_search_text_does_not_say_risk_twice():
 
 def test_search_text_has_no_year():
     assert not any(re.search(r"\b20\d\d\b", q) for q in _build_queries("Acme Corp", []))
+
+
+def test_a_second_pass_fits_in_100_seconds_and_skips_the_filing(monkeypatch):
+    import src.graph.workflow as wf
+
+    state = {"risk_score": 0.7, "iterations": 1, "web_searches": 2, **WEB}
+    with report_deadline(101):
+        assert route_after_risk(state) == "needs_deeper_research"
+    with report_deadline(99):
+        assert route_after_risk(state) == "proceed_to_synthesis"
+
+    ran = []
+
+    def step(name, **result):
+        monkeypatch.setattr(wf, name, lambda state: ran.append(name.split("_")[0]) or result)
+
+    step("research_agent", iterations=1, web_searches=2, **WEB)
+    step("filing_agent", retrieved_context=["f"])
+    step("risk_agent", risk_score=0.7)
+    step("synthesis_agent", research_complete=True)
+    wf.build_workflow().invoke({"company_name": "x", "iterations": 0, "web_searches": 0})
+    assert ran == ["research", "filing", "risk", "research", "risk", "synthesis"]
+
+
+def test_the_risk_search_asks_for_events():
+    asked = " ".join(_build_queries("Acme", []))
+    assert "lawsuit" in asked and "competitive" not in asked
+
+
+def test_there_is_never_a_third_pass():
+    # Two worst risks of the same kind make one search, so searches can be left over.
+    state = {"risk_score": 0.9, "iterations": 2, "web_searches": 3, **WEB}
+    assert route_after_risk(state) == "proceed_to_synthesis"
