@@ -16,7 +16,6 @@ from fastapi.testclient import TestClient
 
 import src.api.routes.analyze as analyze_module
 from src.utils import report_store
-from src.utils.config import get_settings
 
 _REPORT = {
     "company_name": "Apple",
@@ -163,10 +162,10 @@ def test_a_report_with_web_pages_is_written_again_after_a_week(
     assert len(calls) == again
 
 
-def test_a_saved_report_from_before_the_labels_is_not_used(tmp_path, monkeypatch):
+def test_a_saved_report_from_before_the_labels_is_not_used(tmp_path):
     """It has web claims among the filing's risks, without the words "not verified"."""
-    monkeypatch.setattr(get_settings(), "reports_dir", str(tmp_path))
+    (tmp_path / "saved").mkdir()
     page = {"number": 1, "title": "t", "url": "https://x.example/1"}
     for old, usable in (({"web_sources": [page]}, False), ({"web_sources": []}, True)):
-        (tmp_path / "320193.json").write_text(json.dumps(_REPORT | old))
+        (tmp_path / "saved" / "320193.json").write_text(json.dumps(_REPORT | old))
         assert (report_store.load("320193") is not None) == usable

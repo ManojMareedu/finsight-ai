@@ -26,7 +26,12 @@ def _path(cik: str) -> str:
 def _read(path: str) -> Optional[dict]:
     try:
         with open(path, encoding="utf-8") as f:
-            return DueDiligenceReport.model_validate(json.load(f)).model_dump(mode="json")
+            report = json.load(f)
+        if report.get("web_sources"):
+            # Until 2026-12-31 web claims stood among the filing's risks, without a label.
+            logger.info("Ignoring saved report %s: its web claims have no label", path)
+            return None
+        return DueDiligenceReport.model_validate(report).model_dump(mode="json")
     except FileNotFoundError:
         return None
     except (OSError, ValueError) as e:

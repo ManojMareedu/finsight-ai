@@ -7,7 +7,14 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from src.models.schemas import SIGNAL_NOTE, DueDiligenceReport, InvestmentSignal, saved_sample_label
+from src.models.schemas import (
+    SIGNAL_NOTE,
+    WEB_HEADING,
+    WEB_NOTE,
+    DueDiligenceReport,
+    InvestmentSignal,
+    saved_sample_label,
+)
 
 
 def generate_pdf(report: DueDiligenceReport, saved_from: str | None = None) -> bytes:
@@ -121,13 +128,17 @@ def generate_pdf(report: DueDiligenceReport, saved_from: str | None = None) -> b
     for dev in report.recent_developments:
         story.append(Paragraph(f"• {_esc(dev)}", styles["Normal"]))
 
-    if report.web_sources:
+    if report.web_facts:
         story.append(Spacer(1, 4 * mm))
-        story.append(Paragraph("Web sources, not from the SEC filing", styles["Heading2"]))
-        for page in report.web_sources:
-            href = _esc(page.url, {'"': "&quot;"})
-            link = f'<link href="{href}" color="blue">{_esc(page.title or page.url)}</link>'
-            story.append(Paragraph(f"[W{page.number}] {link}", styles["Normal"]))
+        story.append(Paragraph(WEB_HEADING, styles["Heading2"]))
+        story.append(Paragraph(f"<i>{WEB_NOTE}</i>", styles["Normal"]))
+        for item in report.web_facts:
+            kind = f"Possible risk, {_esc(item.category)}: " if item.risk else ""
+            href = _esc(item.url, {'"': "&quot;"})
+            link = f'<link href="{href}" color="blue">{_esc(item.label)}</link>'
+            story.append(Spacer(1, 2 * mm))
+            story.append(Paragraph(f"• {kind}{_esc(item.fact)}", styles["Normal"]))
+            story.append(Paragraph(f"{link} ({_esc(item.event_date)})", styles["Normal"]))
 
     # Disclaimer
     story.append(Spacer(1, 8 * mm))

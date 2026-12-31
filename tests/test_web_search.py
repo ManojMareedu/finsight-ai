@@ -276,11 +276,11 @@ def test_nothing_from_the_web_reaches_the_steps_that_write_the_signal(monkeypatc
         "retrieved_context": ["f"],
         "financial_metrics": {"revenue": "$1B"},
         "web_search_results": _pages("PAGE TEXT"),
-        "web_facts": [_fact()],
+        "web_facts": [_fact(1)],
     }
     state |= risk.risk_agent(state)
     synthesis.synthesis_agent(state)
-    assert len(prompts) == 2 and not any("PAGE TEXT" in p or "Fact 2" in p for p in prompts)
+    assert len(prompts) == 2 and not any("PAGE TEXT" in p or "Fact 1" in p for p in prompts)
 
 
 def test_a_risk_from_the_web_counts_for_a_second_pass(monkeypatch):

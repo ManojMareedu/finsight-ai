@@ -153,7 +153,7 @@ def _cached_report(cik: str) -> dict | None:
         logger.info(f"New 10-K filed for CIK {cik} ({cached_date} -> {latest_date}), cache stale")
         _report_cache.pop(cik, None)
         return None
-    if report.get("web_sources"):
+    if report.get("web_facts"):
         # News ages faster than a filing.
         oldest = datetime.now(timezone.utc).date() - timedelta(days=get_settings().web_report_days)
         if report.get("generated_on", "") < oldest.isoformat():

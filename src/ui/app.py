@@ -12,7 +12,7 @@ from urllib.parse import quote
 import requests
 import streamlit as st
 
-from src.models.schemas import SIGNAL_NOTE, saved_sample_label
+from src.models.schemas import SIGNAL_NOTE, WEB_HEADING, WEB_NOTE, saved_sample_label
 
 st.set_page_config(
     page_title="FinSight AI",
@@ -166,14 +166,16 @@ def render_report(report: dict, saved_from: str | None = None, asked_for: str = 
                 st.write(f"- {src}")
 
     # --- Web pages, apart from the filing ---
-    pages = report.get("web_sources") or []
-    if pages:
-        st.subheader("Web sources, not from the SEC filing")
-        for page in pages:
-            # A stranger's title: nothing in it may count as formatting or end the link.
-            title = re.sub(r"([^\w\s])", r"\\\1", page["title"]) or "page"
-            url = quote(page["url"], safe=":/?&=%#~+,;@")
-            st.markdown(f"\\[W{page['number']}\\] [{title}]({url})")
+    web_facts = report.get("web_facts") or []
+    if web_facts:
+        st.subheader(WEB_HEADING)
+        st.caption(WEB_NOTE)
+        for item in web_facts:
+            # A stranger's words: nothing in them may count as formatting or as a link.
+            kind = f"Possible risk, {item['category']}: " if item["risk"] else ""
+            text = re.sub(r"([^\w\s])", r"\\\1", kind + item["fact"])
+            link = f"[{item['label']}]({quote(item['url'], safe=':/?&=%#~+,;@')})"
+            st.markdown(f"• {text}  \n{link} ({item['event_date'] or 'date not given'})")
 
     # --- Which models wrote it ---
     if report.get("synthesis_model"):
