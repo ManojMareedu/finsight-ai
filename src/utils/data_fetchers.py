@@ -502,7 +502,8 @@ def _revenue_concept(facts: dict[str, float]) -> Optional[str]:
     2. Two total labels that disagree, or a total smaller than one of its parts: none.
     3. A total that is mostly a small step above contract revenue because it adds the profit of
        affiliates ("total revenues and other income", Chevron): none.
-    4. Without a total label, contract revenue counts only if the company reports no other
+    4. A bank's total that is not its net interest income plus its other income: none.
+    5. Without a total label, contract revenue counts only if the company reports no other
        kind of revenue, and only if its labels (with and without sales tax) agree.
     """
     totals = [c for c in _TOTAL_REVENUE if c in facts]
@@ -513,8 +514,12 @@ def _revenue_concept(facts: dict[str, float]) -> Optional[str]:
     revenue = facts[candidates[0]]
     if totals:
         parts = [facts[c] for c in (*contracts, "InterestIncomeExpenseNet") if c in facts]
-        # Some banks put the label "Revenues" on their fee income, or on a part of it.
-        partial = revenue < max(parts, default=revenue) or revenue == facts.get("NoninterestIncome")
+        partial = revenue < max(parts, default=revenue)
+        # A bank's total is its net interest income plus its other income. Some put the label
+        # on a part (Zions) or on a "tax-equivalent" total from outside the statement (KeyCorp).
+        interest, other = facts.get("InterestIncomeExpenseNet"), facts.get("NoninterestIncome")
+        if other is not None:
+            partial |= interest is None or abs(revenue - interest - other) > 0.001 * revenue
         gap = revenue - max((facts[c] for c in contracts), default=revenue)
         if 0 < gap < 0.05 * revenue and "RevenueNotFromContractWithCustomer" not in facts:
             partial |= facts.get("IncomeLossFromEquityMethodInvestments", 0) > gap / 2

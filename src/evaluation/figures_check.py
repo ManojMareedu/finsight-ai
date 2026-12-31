@@ -34,7 +34,7 @@ _one_at_a_time = threading.Lock()
 REQUEST_INTERVAL_S = 0.25  # 4 a second; SEC allows 10
 
 _NUMBER = re.compile(r"^\(?-?\$?\(?\s*(\d[\d,]*(?:\.\d+)?|\.\d+)\s*\)?%?$")
-_SCALE = re.compile(r"\b(thousands|millions)\b", re.I)
+_SCALE = re.compile(r"\b(thousands|millions)\b|\$(000)", re.I)
 _NOT_COST = r"\b(?!.*(cost|expense))"
 _PROFIT = r"(net (income|earnings|\(?loss\)?)|profit)"
 
@@ -87,7 +87,9 @@ def _table(element: Any, before: str) -> Table:
                 years += [int(y) for y in re.findall(r"\b20[0-4]\d\b", text)]
                 top += text + " " if n < 4 else ""
             match = _NUMBER.match(text)
-            if match and label:
+            if text == "%" and numbers:
+                numbers.pop()  # a share of revenue beside the amount
+            elif match and label and not text.endswith("%"):
                 value = float(match.group(1).replace(",", ""))
                 numbers.append(-value if "(" in text or "-" in text else value)
             elif not label and re.search("[A-Za-z]", text):
@@ -98,9 +100,9 @@ def _table(element: Any, before: str) -> Table:
         count = len(set(years))
         rows = [(label, v[:count][::-1] + v[count:]) for label, v in rows]
     # "In millions, except shares in thousands": the first word is the one for the money.
-    unit = _SCALE.findall(top) or _SCALE.findall(before[-150:])
-    thousands = bool(unit) and unit[0].lower() == "thousands"
-    return Table(rows, 1e3 if thousands else 1e6, before[-300:] + " " + top)
+    unit = _SCALE.search(top) or _SCALE.search(before[-150:])
+    scale = 0.0 if not unit else 1e6 if unit.group().lower() == "millions" else 1e3
+    return Table(rows, scale, before[-300:] + " " + top)
 
 
 def _tables(html: str) -> list[Table]:
@@ -122,7 +124,10 @@ def _tables(html: str) -> list[Table]:
                 inside = None
             if inside is None:
                 before = (before + " " + (element.tail or ""))[-700:]
-    return [table for table in found if len(table.rows) >= 8]
+    # A table that does not say its unit has the one most tables of the filing use.
+    units = [table.scale for table in found if table.scale]
+    usual = max(set(units), key=units.count, default=1e6)
+    return [t._replace(scale=t.scale or usual) for t in found if len(t.rows) >= 8]
 
 
 def _best(tables: list[Table], words: tuple[str, ...], heading: str) -> list[Table]:

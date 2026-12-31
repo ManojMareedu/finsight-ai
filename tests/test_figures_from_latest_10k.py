@@ -240,6 +240,15 @@ CONTRACT = "RevenueFromContractWithCustomerExcludingAssessedTax"
             "not available",
         ),
         ({"Revenues": 189, CONTRACT: 184, "IncomeLossFromEquityMethodInvestments": 1}, "$189.00M"),
+        # KeyCorp, U.S. Bancorp: a "tax-equivalent" total that is not in the income statement.
+        (
+            {"Revenues": 7513, "InterestIncomeExpenseNet": 4636, "NoninterestIncome": 2842},
+            "not available",
+        ),
+        (
+            {"Revenues": 7478, "InterestIncomeExpenseNet": 4636, "NoninterestIncome": 2842},
+            "$7.48B",
+        ),
         # Contract revenue alone is not the total when there is other income beside it.
         ({CONTRACT: 500, "PremiumsEarnedNet": 100}, "not available"),
         ({CONTRACT: 500, "InterestAndDividendIncomeOperating": 100}, "not available"),

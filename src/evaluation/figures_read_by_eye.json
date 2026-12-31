@@ -5,9 +5,9 @@
   "words": "Citigroup's net income 14,306"
  },
  "USB": {
-  "revenue": 28656000000.0,
-  "revenue_growth_yoy": 4.374430886905856,
-  "words": "Total net revenue 28,656 27,455"
+  "revenue": 28540000000.0,
+  "revenue_growth_yoy": 4.40826778854948,
+  "words": "No total line. Net interest income 16,649 16,289 plus Total noninterest income 11,891 11,046. The 28,656 in the discussion is tax-equivalent"
  },
  "WFC": {
   "net_income": 21338000000.0,
@@ -34,7 +34,8 @@
   "revenue_growth_yoy": 7.8293601003764035,
   "net_income": 2642000000.0,
   "eps": 4.18,
-  "words": "Total revenues 17,188 15,940; Net earnings attributable to Devon 2,642; Basic net earnings per share 4.18"
+  "words": "Total revenues 17,188 15,940; Net earnings attributable to Devon 2,642; Basic net earnings per share 4.18; Total assets 31,599",
+  "total_assets": 31599000000.0
  },
  "SO": {
   "debt_ratio": 75.0404572309273,
@@ -104,5 +105,84 @@
   "revenue": 3385000000.0,
   "revenue_growth_yoy": 8.146964856230031,
   "words": "No total line. Net interest income 2,627 2,430 plus Total noninterest income 758 700"
+ },
+ "KEY": {
+  "revenue": 7478000000.0,
+  "revenue_growth_yoy": 63.4892872759073,
+  "words": "No total line. NET INTEREST INCOME 4,636 3,765 plus Total noninterest income 2,842 809. The 7,513 in the segment note is tax-equivalent"
+ },
+ "COF": {
+  "revenue": 53434000000.0,
+  "revenue_growth_yoy": 36.617917774596044,
+  "words": "Total net revenue 53,434 39,112; Net interest income 42,878 plus Total non-interest income 10,556"
+ },
+ "PRU": {
+  "eps": 10.05,
+  "words": "Basic earnings per share-Common Stock 10.05"
+ },
+ "LNC": {
+  "revenue": 18212000000.0,
+  "revenue_growth_yoy": -1.247153237176013,
+  "eps": 5.94,
+  "words": "Total revenues 18,212 18,442; Basic 5.94"
+ },
+ "MPC": {
+  "eps": 13.24,
+  "words": "Basic: Net income attributable to MPC per share 13.24"
+ },
+ "EOG": {
+  "revenue": 22632000000.0,
+  "revenue_growth_yoy": -4.498269896193774,
+  "words": "Operating Revenues and Other, Total 22,632 23,698"
+ },
+ "D": {
+  "debt_ratio": 71.15668453351977,
+  "words": "Total liabilities 82,440; Total assets 115,857"
+ },
+ "MRK": {
+  "total_assets": 136866000000.0,
+  "words": "136,866 above Liabilities and Equity"
+ },
+ "HCA": {
+  "total_assets": 60720000000.0,
+  "words": "60,720 above LIABILITIES AND STOCKHOLDERS' (DEFICIT) EQUITY"
+ },
+ "PM": {
+  "debt_ratio": 111.59560630148866,
+  "words": "Total liabilities 77,213; total assets 69.19 billion"
+ },
+ "CL": {
+  "r_and_d_spend": 366000000.0,
+  "words": "Research and development 366"
+ },
+ "KMB": {
+  "r_and_d_spend": 326000000.0,
+  "words": "Research expense 326"
+ },
+ "WELL": {
+  "revenue": 10838034000.0,
+  "revenue_growth_yoy": 35.62600377068641,
+  "eps": 1.41,
+  "words": "Total revenues 10,838,034 7,991,118 (thousands); Basic, net income attributable to common stockholders 1.41"
+ },
+ "ETSY": {
+  "r_and_d_spend": 450192000.0,
+  "words": "Product development 450,192 (thousands)"
+ },
+ "WEN": {
+  "revenue": 2176891000.0,
+  "revenue_growth_yoy": -3.0982082286516,
+  "words": "2,176,891 2,246,492 under Revenues (thousands)"
+ },
+ "SNA": {
+  "revenue": 5156100000.0,
+  "revenue_growth_yoy": 0.9337561663143257,
+  "r_and_d_spend": 72400000.0,
+  "words": "Net sales 4,743.2 plus Financial services revenue 412.9, Total revenues 5,156.1 5,108.4; research and engineering costs of $72.4 million"
+ },
+ "PLUG": {
+  "revenue": 709919000.0,
+  "revenue_growth_yoy": 12.898090691365006,
+  "words": "Net revenue 709,919 628,814 (thousands), below its parts"
  }
 }

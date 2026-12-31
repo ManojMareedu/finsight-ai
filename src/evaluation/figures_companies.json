@@ -27,5 +27,17 @@
     "Consumer": ["PEP", "PM", "CL", "NKE", "KMB"],
     "Real estate": ["EQIX", "WELL", "PSA", "AVB"],
     "Smaller": ["ETSY", "WEN", "CAKE", "SNA", "PLUG"]
+  },
+  "third": {
+    "Banks": ["HBAN", "RF", "CFG", "NTRS", "BK", "SYF", "ALLY", "COLB"],
+    "Insurers": ["UNM", "GL", "WRB", "AIZ"],
+    "Energy": ["FANG", "BKR", "OKE", "APA"],
+    "Retail": ["AZO", "ORLY", "ULTA", "DLTR", "KSS"],
+    "Utilities": ["ETR", "DTE", "PPL", "CMS"],
+    "Technology": ["INTU", "NOW", "HPQ", "PANW"],
+    "Health care": ["BMY", "AMGN", "GILD", "CI", "SYK"],
+    "Industry": ["EMR", "GD", "NOC", "LUV", "CSX"],
+    "Consumer": ["STZ", "KHC", "MAR", "EBAY", "EXPE", "LVS"],
+    "Other": ["T", "WY", "VTR", "FCX"]
   }
 }
