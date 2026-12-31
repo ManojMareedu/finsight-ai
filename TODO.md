@@ -253,14 +253,15 @@ Fixed ones are checked off in place.
 - [x] **P2-27 · Risks can be narrow.** DONE 2026-12-30: 2 passages of Management's Discussion about what got
   worse (`risk_passages.md`). JPMorgan names credit losses again and Pfizer its COVID-19 sales. Some topics
   went away in return (12 gained, 8 lost over 8 companies): the model writes 3 to 6 risks whatever it reads.
-- [ ] **P2-34 · Stored evaluation figures that are wrong, not changed yet (owner decides).** In
-  `golden_dataset.json`, 9 of 161 labels hold a part of the figure: revenue and growth of Zions, ConocoPhillips and
-  Devon, revenue and gross margin of Steven Madden, research spending of Johnson & Johnson. `dataset.build_labels`
-  still has the old rule. In `model_bench_inputs.json` Ford's net income is the one of 2024. The 50 questions are fine.
+- [ ] **P2-34 · `dataset.build_labels` still has the old revenue rule.** The 9 wrong labels and Ford's prompt were corrected by
+  hand on 2026-12-31; a new `build` would undo that. The app leaves Zions' revenue out, so a product evaluation that
+  includes Zions counts it as a miss.
 - [ ] **P2-35 · Figures left out although the 10-K has them:** net income where the company uses another label (Ford,
   Caterpillar, Truist), gross margin where no gross profit is filed, revenue of some banks. See `figures_check.md`.
 - [ ] **P2-36 · The report's text can mix up facts of the filing.** Home Depot: SRS's 1,250 locations written as the whole
   company's. The page and the PDF warn about it; nothing checks it.
+- [ ] **P2-37 · In the PDF, long texts of the Financial Snapshot run off the right edge** (revenue trend, profitability, debt)
+  and the first one is dark on dark. The key figures are fine, and the page shows the texts in full.
 - [ ] **P1-31 · Questions in a visitor's own words.** The 50 were written from the passages and share
   words with them. Write a second set that does not, to see what keyword search is really worth.
 - [ ] **P2-25 · Sections of Citigroup, Wells Fargo and GE.** Wells Fargo keeps most text in a separate

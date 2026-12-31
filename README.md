@@ -654,9 +654,10 @@ no basic figure, "diluted EPS". Until 2026-12-31 the name was only "eps", and a 
 $14.26 "diluted" (the 10-K: basic $14.26, diluted $14.23). The code removes a sentence with the wrong name. The check
 compares each kind with its own line: 184 correct, 0 wrong, 7 left out; 183 are basic, 1 is diluted (Tyson).
 
-**Not corrected:** 9 of the 161 numeric labels in the evaluation set carry the second fault (Zions, ConocoPhillips, Devon,
-Steven Madden, Johnson & Johnson), and one stored model-comparison prompt has Ford's profit of 2024. They are listed in TODO
-P2-34. The 50 retrieval questions use the text of the filings and are not affected.
+**Stored evaluation labels.** 9 of the 161 numeric labels in the evaluation set had the second fault (Zions, ConocoPhillips,
+Devon, Steven Madden, Johnson & Johnson), and one stored model-comparison prompt had Ford's profit of 2024. They are
+corrected, old and new values in WORKLOG, 2026-12-31. No published score changes: the product evaluation used four other
+companies, and the retrieval scores compare words, not numbers. The 50 retrieval questions were never affected.
 
 ## Continuous Integration
 
@@ -813,10 +814,11 @@ or a factory rebuild. So a version is only safe to go back to if it still **buil
 versions that contain `requirements.lock` qualify, because it fixes every package. **Never go
 back to `c11aa08`** or anything older: it can no longer be built.
 
-The newest safe version is **`41e4dce`**, live since 2026-12-30. Before it: `e5bed02`. The first was `98d06eb`.
+The newest safe version is **`4591332`**, live since 2026-12-31. The versions before it (`41e4dce`, `e5bed02`, `98d06eb`) show
+some wrong key figures, see [the fault and the check](#key-figures-the-fault-and-the-check): use them only if this one cannot run.
 
 ```bash
-GOOD=41e4dce      # or a later version that ran well on the Space and has requirements.lock
+GOOD=4591332      # or a later version that ran well on the Space and has requirements.lock
 git cat-file -e "$GOOD:requirements.lock" && echo "has a lock"
 # 1. Prove that it still builds, with an empty cache. Stop here if it does not.
 git archive "$GOOD" | docker build --no-cache --platform linux/amd64 -t rollback-test -
