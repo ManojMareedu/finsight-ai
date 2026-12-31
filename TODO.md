@@ -14,7 +14,7 @@ PR 25 and has been live since 2026-12-29.
 
 Done 2026-12-30: 0.92 in the top 8, from 0.52. Table and limits: README, Evaluation; WORKLOG.
 
-Next candidates: better web pages (P1-33), signal stability (P1-26), a test
+Next candidates: signal stability (P1-26), a test
 on more companies, dependency projects (P2-8, P2-21, P2-22), new features (P2-5), a page redesign.
 
 ---
@@ -240,10 +240,16 @@ Fixed ones are checked off in place.
   DONE 2026-12-30: 4.5 supported risk quotes per report, from 2.9 (`report_passages.md`).
 - [x] **P1-32 · Web search is off everywhere.** DONE 2026-12-30: basic search, at most 4 per report, read apart from
   the steps that write the signal (`web_search.md`).
-- [ ] **P1-33 · Better web pages.** The search for risks finds essay and stock-tip sites, and general statements get
+- [x] **P1-33 · Better web pages.** DONE 2026-12-31 (`web_pages.md`). The search for risks finds essay and stock-tip sites, and general statements get
   through as facts. Prefer news sites and company pages; drop facts that say the same thing twice.
-- [ ] **P2-28 · The second pass rarely fits on the Space.** It needs 130 of the 150 seconds left after the first pass, and
+- [x] **P2-28 · The second pass rarely fits on the Space.** DONE 2026-12-31: kept, with a limit of 30 s; it needs 100 s. Before: it needs 130 of the 150 seconds left after the first pass, and
   storing a new filing takes 10 to 29. It ran in 2 of 48 test reports. Decide if it is worth keeping.
+- [ ] **P1-34 · A page can still place a line in the web section.** 1 of 8 planted orders was followed on 2026-12-31, 7 of 8 false
+  claims got through. Labelled and kept apart, not solved. No further filter for now (owner's decision).
+- [ ] **P2-29 · A false web risk can start the second pass**, because web risks count in the risk score.
+- [ ] **P2-30 · The date of a web item can be the wrong one of its page**, such as the end of the quarter.
+- [ ] **P2-31 · Exxon Mobil gets `INSUFFICIENT_DATA`.** Its new holding company has not filed a 10-K yet.
+- [ ] **P2-32 · "View API Docs" on the demo page links to `localhost`.**
 - [x] **P2-27 · Risks can be narrow.** DONE 2026-12-30: 2 passages of Management's Discussion about what got
   worse (`risk_passages.md`). JPMorgan names credit losses again and Pfizer its COVID-19 sales. Some topics
   went away in return (12 gained, 8 lost over 8 companies): the model writes 3 to 6 risks whatever it reads.

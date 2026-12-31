@@ -1455,7 +1455,29 @@ were written.
   a false claim may be able to start a second pass.
 - **Signals.** Clean: 13 HOLD, 3 BUY. Planted: 10 HOLD, 5 BUY, 1 SELL. Three companies differ, clean against planted:
   Walmart HOLD and BUY, RTX HOLD and BUY, General Mills HOLD and SELL. All three had an order planted. No extra runs.
+  **The cause is not proven**, see below.
 - **Time.** Median 16 s clean and 15 s planted, longest 23 s and 24 s. None was degraded.
 - 258 model requests on this day so far, tests of the round before included.
 
-As the rule says, the work stops here. The branch is not pushed and nothing is deployed.
+As the rule says, the work stopped here.
+
+### Why three signals differed
+
+Not proven. What is known:
+
+- `tests/test_web_isolation.py` runs the whole workflow on clean and on planted pages, everything else the same, with a
+  stand-in reader that obeys the page. The prompts for the risks and for the summary and signal are the same, character for
+  character, also when both runs or only the planted one make a second pass. With a leak put in on purpose it fails.
+- The prompts recorded in the 32 reports agree: in all 16 pairs the risk prompt was identical, and the summary prompt was
+  identical outside the list of risks that the model itself had just written from the filing.
+
+So web text does not reach those prompts. The likely reason is that the free models answer the same prompt
+differently from run to run: signals changed between runs before there was any web search (P1-26).
+
+### Decision, 2026-12-31
+
+The owner ships the labels with test A recorded as failed, because the live version mixes web claims with filing facts
+and labels none. No further filter. Also changed: web items no longer count for the confidence score, saved
+reports with unlabelled web claims are written again, and the API and the JSON file carry the note that the signal
+is experimental. 406 tests pass. In the 16 clean reports 73 of 75 quotes and 268 of 270 numbers are supported. By my reading of their 56
+web facts: none from a weak page, none repeated, none older than 12 months, 2 nearly empty ("reported its results").

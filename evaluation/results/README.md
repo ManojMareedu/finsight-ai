@@ -14,7 +14,8 @@ golden set is generated from XBRL company facts, so two runs are comparable.
 | `retrieval_versions.*` | `make retrieval-bench` | Every retrieval version tried on the 50 questions, with 95% ranges, the questions gained and lost, and the rank of each question's passage. |
 | `report_passages.md` | one comparison, 2026-12-30 | Reports before and after using all four searches: passages, supported quotes and numbers, time, risk sections side by side. |
 | `risk_passages.md` | one comparison, 2026-12-30 | Risks before and after adding Management's Discussion: topics gained and lost, supported quotes and numbers, time. |
-| `web_search.md` | one comparison, 2026-12-30 | Reports without and with web search, and what the second pass added. |
+| `web_search.md` | one comparison, 2026-12-30 | Reports without and with web search, what the second pass added, and the planted-page tests of 2026-12-31. |
+| `web_pages.md` | tests of 2026-12-30 and 31 | Better web pages, the time limit of the second pass, and what planted pages can still do. |
 | `judge_check.json` | `trust_eval judge-check` | How well each candidate judge separated answers of known quality. Reported beside every judged number. |
 | `latest.json` | `make eval` | **RAGAS quality gate** — the 4 RAGAS metrics with coverage + a pass/fail against thresholds (`sys.exit`). |
 | `benchmark_<timestamp>.*`, `product_eval_<timestamp>.*` | either | Per-run snapshots (git-ignored; regenerate anytime). |
