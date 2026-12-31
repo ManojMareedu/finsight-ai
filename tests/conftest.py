@@ -61,3 +61,11 @@ def _no_held_reports(monkeypatch):
     import src.api.routes.analyze as route
 
     monkeypatch.setattr(route, "_degraded_reports", {}, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _no_changed_10k(monkeypatch):
+    """Nor may a cached report ask SEC whether its 10-K was changed since."""
+    import src.api.routes.analyze as route
+
+    monkeypatch.setattr(route, "changed_10k_since", lambda cik, day: False)

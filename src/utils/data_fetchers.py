@@ -584,6 +584,11 @@ def get_financials_from_edgar(cik: str) -> dict[str, str]:
         result["net_income"] = _fmt_large(net_income)
 
     gross_profit = facts.get("GrossProfit")
+    # Gross profit can be counted on a part of revenue (Dollar Tree: net sales only).
+    costs = [facts[c] for c in ("CostOfRevenue", "CostOfGoodsAndServicesSold") if c in facts]
+    if gross_profit and revenue and costs:
+        gap = min(abs(revenue - cost - gross_profit) for cost in costs)
+        implausible |= gap > 0.0005 * revenue
     if gross_profit and revenue and not implausible:
         margin = gross_profit / revenue * 100
         # Under 2% the label leaves out major costs (retailers); over 100% is impossible.

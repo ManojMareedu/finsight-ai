@@ -253,6 +253,12 @@ Fixed ones are checked off in place.
 - [x] **P2-27 · Risks can be narrow.** DONE 2026-12-30: 2 passages of Management's Discussion about what got
   worse (`risk_passages.md`). JPMorgan names credit losses again and Pfizer its COVID-19 sales. Some topics
   went away in return (12 gained, 8 lost over 8 companies): the model writes 3 to 6 risks whatever it reads.
+- [ ] **P2-34 · Stored evaluation figures that are wrong, not changed yet (owner decides).** In
+  `golden_dataset.json`, 9 of 161 labels hold a part of the figure: revenue and growth of Zions, ConocoPhillips and
+  Devon, revenue and gross margin of Steven Madden, research spending of Johnson & Johnson. `dataset.build_labels`
+  still has the old rule. In `model_bench_inputs.json` Ford's net income is the one of 2024. The 50 questions are fine.
+- [ ] **P2-35 · Figures left out although the 10-K has them:** net income where the company uses another label (Ford,
+  Caterpillar, Truist), gross margin where no gross profit is filed, revenue of some banks. See `figures_check.md`.
 - [ ] **P1-31 · Questions in a visitor's own words.** The 50 were written from the passages and share
   words with them. Write a second set that does not, to see what keyword search is really worth.
 - [ ] **P2-25 · Sections of Citigroup, Wells Fargo and GE.** Wells Fargo keeps most text in a separate

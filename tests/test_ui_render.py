@@ -83,3 +83,11 @@ def test_web_facts_stand_apart_with_label_date_and_link(monkeypatch):
             "It’s paid" in line and "a](" not in line and "$5" not in line.replace(r"\$5", "")
         ), "a stranger's text"
     assert "date not given" in lines[0] and "December 1, 2026" in lines[1]
+
+
+def test_the_page_shows_the_year_of_the_figures_and_what_is_missing(monkeypatch):
+    metrics = {"fiscal_year_end": "2026-10-25", "revenue": "not available"}
+    calls = _render({"financial_snapshot": {"key_metrics": metrics}}, monkeypatch)
+    table = next(text for name, text in calls if name == "table")
+    assert "2026-10-25" in table and "not available" in table
+    assert any("Key Metrics, fiscal year ended 2026-10-25" in text for _, text in calls)

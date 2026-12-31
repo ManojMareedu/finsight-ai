@@ -269,11 +269,39 @@ def test_research_labels_that_disagree(monkeypatch):
     assert _figures(monkeypatch, [_filing()], facts)["r_and_d_spend"] == "not available"
 
 
+@pytest.mark.parametrize("cost, shown", [(12_361e6, "36.3%"), (12_345e6, "not available")])
+def test_gross_margin_needs_a_gross_profit_of_the_same_revenue(monkeypatch, cost, shown):
+    # Dollar Tree: gross profit is counted on net sales, without the other revenue.
+    facts = {"Revenues": 19_411.8e6, "GrossProfit": 7_050.8e6, "CostOfRevenue": cost}
+    out = _figures(monkeypatch, [_filing()], {k: [_year(v, END)] for k, v in facts.items()})
+    assert out["gross_margin"] == shown
+
+
 def test_growth_needs_the_year_before_under_the_same_label(monkeypatch):
     out = _figures(
         monkeypatch, [_filing()], {"Revenues": [_year(100e6, END)], CONTRACT: [_year(50e6, BEFORE)]}
     )
     assert out["revenue_growth_yoy"] == "not available"
+
+
+def test_more_profit_than_revenue_is_not_shown(monkeypatch):
+    facts = {"Revenues": [_year(100e6, END)], "NetIncomeLoss": [_year(200e6, END)]}
+    out = _figures(monkeypatch, [_filing()], {**facts, "GrossProfit": [_year(570e6, END)]})
+    assert out["revenue"] == "$100.00M"
+    assert out["net_income"] == out["gross_margin"] == "not available"
+
+
+def test_growth_too_large_to_believe_is_not_shown(monkeypatch):
+    facts = {"Revenues": [_year(100e6, END), _year(1e6, BEFORE)]}
+    assert _figures(monkeypatch, [_filing()], facts)["revenue_growth_yoy"] == "not available"
+
+
+def test_a_failed_download_gives_no_figures(monkeypatch):
+    def _down(*args, **kwargs):
+        raise RuntimeError("network down")
+
+    monkeypatch.setattr(df.requests, "get", _down)
+    assert df.get_financials_from_edgar("1") == {}
 
 
 def test_no_figures_at_all_is_still_nothing(monkeypatch):
@@ -339,6 +367,14 @@ def test_a_saved_report_without_a_fiscal_year_is_not_shown_again(tmp_path, monke
     assert report_store.load("1") is None
     report_store.save("1", _saved({"revenue": "$12.06B", "fiscal_year_end": END}))
     assert report_store.load("1")
+
+
+def test_a_change_to_the_10k_is_noticed(monkeypatch):
+    _figures(monkeypatch, [_amendment(), _filing()], {})
+    assert df.changed_10k_since("1", "2027-02-01")
+    assert not df.changed_10k_since("1", "2027-02-02")
+    _figures(monkeypatch, [_filing()], {})
+    assert not df.changed_10k_since("1", "2026-01-01")
 
 
 def test_the_built_in_samples_say_which_year_their_figures_are_from():

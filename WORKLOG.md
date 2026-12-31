@@ -1481,3 +1481,26 @@ and labels none. No further filter. Also changed: web items no longer count for 
 reports with unlabelled web claims are written again, and the API and the JSON file carry the note that the signal
 is experimental. 406 tests pass. In the 16 clean reports 73 of 75 quotes and 268 of 270 numbers are supported. By my reading of their 56
 web facts: none from a weak page, none repeated, none older than 12 months, 2 nearly empty ("reported its results").
+
+## 2026-12-31 - Live test of the web labels, and wrong key figures
+
+PR 35 was merged and deployed as `1ad0dd0`. Two live reports: Home Depot 22 s, Hormel Foods 26 s, both finished, labels,
+links and the experimental note in place, no key in the Space log. **Hormel's revenue was wrong**: $9.17B from 2017
+instead of $12.06B. `41e4dce` has the same fault, so there was no rollback, and `1ad0dd0` is not recorded as the safe version.
+
+**Cause.** `_latest_annual` took the newest year of a fixed list of labels and never checked it against the 10-K.
+
+**Fix** (branch `figures-from-latest-10k`, failing tests first). `get_financials_from_edgar` finds the newest 10-K, takes
+every figure from that filing and its fiscal year, and says "not available" for the rest. A 10-K/A counts only with its
+own statements, and a report written before it is written again. Ratios use one filing and matching years. The fiscal year
+stands with the figures on the page, in the PDF and in the API. Sentences that state a figure we left out are removed by
+the code, as the prompt alone is not a guarantee. Saved reports without a fiscal year are ignored. The two built-in samples
+were right (all 16 figures match the filings) and now name their year.
+
+**Check against the printed statements**, 191 companies in three lists, eight figures each: 110 wrong before, 0 after, 399 left
+out (342 before). Of the 110, 50 were from an older year and 60 were a part of the figure from the right year. The new
+code's own first runs on lists it had not seen: 2 wrong (KeyCorp), then 1 (Dollar Tree); both led to a rule that only
+leaves figures out. Details: `evaluation/results/figures_check.md`. 446 tests. No model requests.
+
+**Missed earlier:** test reports on Wells Fargo had revenue of 2019, and nobody noticed. The numbers check of the test
+reports compared the text with the figures the app had fetched, so it could not see that those were wrong.

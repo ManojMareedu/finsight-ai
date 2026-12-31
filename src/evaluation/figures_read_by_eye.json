@@ -148,8 +148,8 @@
   "words": "60,720 above LIABILITIES AND STOCKHOLDERS' (DEFICIT) EQUITY"
  },
  "PM": {
-  "debt_ratio": 111.59560630148866,
-  "words": "Total liabilities 77,213; total assets 69.19 billion"
+  "debt_ratio": 111.60367131603672,
+  "words": "Total liabilities 77,213; Total Assets 69,185"
  },
  "CL": {
   "r_and_d_spend": 366000000.0,
@@ -184,5 +184,76 @@
   "revenue": 709919000.0,
   "revenue_growth_yoy": 12.898090691365006,
   "words": "Net revenue 709,919 628,814 (thousands), below its parts"
+ },
+ "CFG": {
+  "revenue": 8247000000.0,
+  "revenue_growth_yoy": 5.608912792931231,
+  "words": "No total line. Net interest income 5,853 5,633 plus Total noninterest income 2,394 2,176"
+ },
+ "NTRS": {
+  "revenue": 8086400000.0,
+  "revenue_growth_yoy": -2.4606774100164097,
+  "words": "Total Revenue 8,086.4 8,290.4, on a GAAP basis"
+ },
+ "BK": {
+  "r_and_d_spend": 10570000.0,
+  "words": "engineering and development expenses were approximately $10.6 million. (This stock symbol is a small company now, not Bank of New York)"
+ },
+ "ALLY": {
+  "eps": 2.39,
+  "words": "Basic earnings per common share, Net income 2.39"
+ },
+ "APA": {
+  "total_assets": 17761000000.0,
+  "words": "17,761 above LIABILITIES, NONCONTROLLING INTEREST, AND EQUITY"
+ },
+ "ETR": {
+  "revenue": 12946686000.0,
+  "revenue_growth_yoy": 8.982021612920853,
+  "words": "OPERATING REVENUES, TOTAL 12,946,686 11,879,653 (thousands)"
+ },
+ "DTE": {
+  "revenue": 15814000000.0,
+  "revenue_growth_yoy": 26.948703540178222,
+  "words": "Operating Revenues 15,814 12,457"
+ },
+ "NOW": {
+  "revenue": 13278000000.0,
+  "revenue_growth_yoy": 20.88492352512745,
+  "net_income": 1748000000.0,
+  "gross_margin": 77.534267208917,
+  "eps": 1.69,
+  "words": "Total revenues 13,278 10,984; Net income 1,748; Gross profit 10,295; Net income per share - basic 1.69"
+ },
+ "CI": {
+  "net_income": 5957000000.0,
+  "words": "Shareholders' net income 5,957"
+ },
+ "EMR": {
+  "r_and_d_spend": 812000000.0,
+  "words": "Research and development expense 781 771 812 (2024 to 2026)"
+ },
+ "GD": {
+  "revenue": 52550000000.0,
+  "revenue_growth_yoy": 10.130773744655874,
+  "words": "Revenue 52,550 47,716"
+ },
+ "LUV": {
+  "total_assets": 29061000000.0,
+  "words": "29,061 above LIABILITIES AND STOCKHOLDERS' EQUITY"
+ },
+ "MAR": {
+  "revenue": 26186000000.0,
+  "revenue_growth_yoy": 4.326693227091627,
+  "total_assets": 27540000000.0,
+  "words": "REVENUES 26,186 25,100; 27,540 above LIABILITIES AND STOCKHOLDERS' DEFICIT"
+ },
+ "EBAY": {
+  "r_and_d_spend": 1642000000.0,
+  "words": "Product development 1,642"
+ },
+ "LVS": {
+  "r_and_d_spend": 269000000.0,
+  "words": "Development 269. The company files this line under the research and development label"
  }
 }

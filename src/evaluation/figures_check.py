@@ -80,7 +80,7 @@ class Table(NamedTuple):
 def _table(element: Any, before: str) -> Table:
     rows, years, top = [], [], ""
     for n, tr in enumerate(element.iter("tr")):
-        label, numbers = "", []
+        label, numbers = "", list[float]()
         for cell in tr.iter("td", "th"):
             text = " ".join(cell.text_content().replace("\xa0", " ").split())
             if n < 8:

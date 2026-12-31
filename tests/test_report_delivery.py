@@ -34,7 +34,7 @@ REPORT = {
         "revenue_trend": "up",
         "profitability_summary": "positive",
         "debt_assessment": "low",
-        "key_metrics": {},
+        "key_metrics": {"fiscal_year_end": "2023-12-31"},
     },
     "risk_factors": [],
     "competitive_position": "strong",

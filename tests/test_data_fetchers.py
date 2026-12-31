@@ -1,15 +1,11 @@
 """Network-free unit tests for src/utils/data_fetchers.py pure logic.
 
-Covers ticker resolution, large-number formatting round-trips, the annual-value
-selection that handles GAAP concept switches, YoY growth, and the sanity checks in
-get_financials_from_edgar (HTTP mocked, no network)."""
+Covers ticker resolution, large-number formatting, CIK lookup and finding the newest
+10-K. The key figures have their own file, test_figures_from_latest_10k.py."""
 
 import src.utils.data_fetchers as df
 from src.utils.data_fetchers import (
     _fmt_large,
-    _latest_annual,
-    _parse_fmt_large,
-    _revenue_growth,
     resolve_ticker,
 )
 
@@ -43,7 +39,7 @@ def test_resolve_ticker_no_substring_collision():
     assert resolve_ticker("Meta Materials") is None
 
 
-# --- _fmt_large / _parse_fmt_large -------------------------------------------
+# --- _fmt_large -------------------------------------------
 
 
 def test_fmt_large_scales():
@@ -53,135 +49,11 @@ def test_fmt_large_scales():
     assert _fmt_large(500) == "$500"
 
 
-def test_fmt_parse_round_trip():
-    for val in (1_500_000_000_000, 2_500_000_000, 3_500_000):
-        assert _parse_fmt_large(_fmt_large(val)) == val
-
-
 def test_fmt_large_negative_scales_with_sign():
     # A net loss must scale like a profit does, not fall through every
     # threshold (all false for a negative value) into an unscaled figure.
     assert _fmt_large(-5_000_000_000) == "-$5.00B"
     assert _fmt_large(-500) == "-$500"
-
-
-def test_fmt_parse_round_trip_negative():
-    for val in (-1_500_000_000_000, -2_500_000_000, -3_500_000, -500):
-        assert _parse_fmt_large(_fmt_large(val)) == val
-
-
-def test_parse_fmt_large_bad_input_returns_none():
-    assert _parse_fmt_large("not a number") is None
-
-
-# --- _latest_annual -----------------------------------------------------------
-
-
-def _usd_entry(val, start, end, filed, form="10-K"):
-    return {"val": val, "start": start, "end": end, "filed": filed, "form": form}
-
-
-def test_latest_annual_picks_most_recent_full_year():
-    us_gaap = {
-        "Revenues": {
-            "units": {
-                "USD": [
-                    _usd_entry(100, "2022-01-01", "2022-12-31", "2023-02-01"),
-                    _usd_entry(120, "2023-01-01", "2023-12-31", "2024-02-01"),
-                    # a quarter (short period) must be ignored
-                    _usd_entry(30, "2023-10-01", "2023-12-31", "2024-02-01"),
-                ]
-            }
-        }
-    }
-    assert _latest_annual(us_gaap, ["Revenues"]) == 120.0
-
-
-def test_latest_annual_handles_concept_switch():
-    # Company reported under an old concept, then switched to a new one with a
-    # more recent fiscal year — the newest end must win across concepts.
-    us_gaap = {
-        "RevenueFromContractWithCustomerExcludingAssessedTax": {
-            "units": {"USD": [_usd_entry(100, "2021-01-01", "2021-12-31", "2022-02-01")]}
-        },
-        "Revenues": {"units": {"USD": [_usd_entry(150, "2022-01-01", "2022-12-31", "2023-02-01")]}},
-    }
-    concepts = ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues"]
-    assert _latest_annual(us_gaap, concepts) == 150.0
-
-
-def test_latest_annual_none_when_no_annual_data():
-    assert _latest_annual({}, ["Revenues"]) is None
-
-
-# --- _revenue_growth ----------------------------------------------------------
-
-
-def test_revenue_growth_computes_yoy():
-    us_gaap = {
-        "Revenues": {
-            "units": {
-                "USD": [
-                    _usd_entry(100, "2022-01-01", "2022-12-31", "2023-02-01"),
-                    _usd_entry(110, "2023-01-01", "2023-12-31", "2024-02-01"),
-                ]
-            }
-        }
-    }
-    growth = _revenue_growth(us_gaap, ["Revenues"])
-    assert growth is not None
-    assert round(growth, 1) == 10.0
-
-
-def test_revenue_growth_none_with_single_year():
-    us_gaap = {
-        "Revenues": {"units": {"USD": [_usd_entry(100, "2022-01-01", "2022-12-31", "2023-02-01")]}}
-    }
-    assert _revenue_growth(us_gaap, ["Revenues"]) is None
-
-
-def test_revenue_growth_rejects_concept_switch():
-    # A concept switch must not be diffed against the prior concept even
-    # though the period ends land on consecutive fiscal years.
-    us_gaap = {
-        "RevenueFromContractWithCustomerExcludingAssessedTax": {
-            "units": {"USD": [_usd_entry(100, "2021-01-01", "2021-12-31", "2022-02-01")]}
-        },
-        "Revenues": {"units": {"USD": [_usd_entry(150, "2022-01-01", "2022-12-31", "2023-02-01")]}},
-    }
-    concepts = ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues"]
-    assert _revenue_growth(us_gaap, concepts) is None
-
-
-def test_revenue_growth_rejects_non_adjacent_periods():
-    us_gaap = {
-        "Revenues": {
-            "units": {
-                "USD": [
-                    _usd_entry(100, "2020-01-01", "2020-12-31", "2021-02-01"),
-                    _usd_entry(200, "2023-01-01", "2023-12-31", "2024-02-01"),
-                ]
-            }
-        }
-    }
-    assert _revenue_growth(us_gaap, ["Revenues"]) is None
-
-
-def test_revenue_growth_drops_implausible_swing():
-    us_gaap = {
-        "Revenues": {
-            "units": {
-                "USD": [
-                    _usd_entry(1, "2022-01-01", "2022-12-31", "2023-02-01"),
-                    _usd_entry(100, "2023-01-01", "2023-12-31", "2024-02-01"),
-                ]
-            }
-        }
-    }
-    assert _revenue_growth(us_gaap, ["Revenues"]) is None
-
-
-# --- get_financials_from_edgar sanity checks (HTTP mocked) --------------------
 
 
 class _FakeResp:
@@ -193,45 +65,6 @@ class _FakeResp:
 
     def json(self):
         return self._payload
-
-
-def _facts(concepts):
-    return {"facts": {"us-gaap": concepts}}
-
-
-def test_edgar_drops_net_income_greater_than_revenue(monkeypatch):
-    # net_income > revenue is impossible -> both net_income and gross_margin dropped
-    rev = _usd_entry(100, "2023-01-01", "2023-12-31", "2024-02-01")
-    ni = _usd_entry(200, "2023-01-01", "2023-12-31", "2024-02-01")
-    concepts = {
-        "Revenues": {"units": {"USD": [rev]}},
-        "NetIncomeLoss": {"units": {"USD": [ni]}},
-    }
-    monkeypatch.setattr(df.requests, "get", lambda *a, **k: _FakeResp(_facts(concepts)))
-    result = df.get_financials_from_edgar("320193")
-    assert "revenue" in result
-    assert "net_income" not in result
-
-
-def test_edgar_drops_impossible_gross_margin(monkeypatch):
-    # GrossProfit > Revenue -> margin > 100% -> dropped as a period mismatch
-    rev = _usd_entry(100, "2023-01-01", "2023-12-31", "2024-02-01")
-    gp = _usd_entry(570, "2023-01-01", "2023-12-31", "2024-02-01")
-    concepts = {
-        "Revenues": {"units": {"USD": [rev]}},
-        "GrossProfit": {"units": {"USD": [gp]}},
-    }
-    monkeypatch.setattr(df.requests, "get", lambda *a, **k: _FakeResp(_facts(concepts)))
-    result = df.get_financials_from_edgar("320193")
-    assert "gross_margin" not in result
-
-
-def test_edgar_returns_empty_on_fetch_failure(monkeypatch):
-    def _boom(*a, **k):
-        raise RuntimeError("network down")
-
-    monkeypatch.setattr(df.requests, "get", _boom)
-    assert df.get_financials_from_edgar("320193") == {}
 
 
 # --- CIK lookup caching (P2-4) -----------------------------------------------
@@ -275,39 +108,6 @@ def test_cik_fetch_failure_not_cached(monkeypatch):
     assert df.get_company_cik("Apple") == "320193"  # retried successfully
 
     df._get_edgar_tickers.cache_clear()
-
-
-# --- balance-sheet (instant) facts ---------------------------------------------
-
-
-def _instant(concept, end, val, filed):
-    return {concept: {"units": {"USD": [{"end": end, "val": val, "form": "10-K", "filed": filed}]}}}
-
-
-def test_latest_annual_reads_instant_balance_sheet_facts():
-    # Assets and Liabilities are instant facts and carry no start date. Skipping
-    # them meant total_assets and debt_ratio never appeared in a report.
-    us_gaap = _instant("Assets", "2025-09-27", 364_980_000_000, "2025-10-30")
-    assert _latest_annual(us_gaap, ["Assets"]) == 364_980_000_000
-
-
-def test_latest_annual_still_rejects_a_quarterly_duration():
-    us_gaap = {
-        "Revenues": {
-            "units": {
-                "USD": [
-                    {
-                        "start": "2025-06-29",
-                        "end": "2025-09-27",
-                        "val": 1,
-                        "form": "10-K",
-                        "filed": "2025-10-30",
-                    }
-                ]
-            }
-        }
-    }
-    assert _latest_annual(us_gaap, ["Revenues"]) is None
 
 
 # --- 10-K lookup past the recent window ----------------------------------------
