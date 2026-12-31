@@ -54,9 +54,30 @@ def test_the_signal_is_labelled_experimental_right_beside_it(monkeypatch):
     assert NOTE in texts[signal + 1], "nothing may come between the signal and its warning"
 
 
-def test_web_sources_are_listed_apart_and_cannot_break_out_of_their_link(monkeypatch):
-    page = {"number": 2, "title": "a](https://evil.example) *b*", "url": "https://x.example/a_(b)"}
-    calls = _render({"web_sources": [page]}, monkeypatch)
-    line = next(text for _, text in calls if "x.example" in text)
-    assert r"\[W2\]" in line and "(https://x.example/a_%28b%29)" in line and "a](" not in line
-    assert any("not from the SEC filing" in text for _, text in calls)
+def _web_fact(**changes):
+    fact = {
+        "fact": "It paid $5 to a](https://evil.example) *b*",
+        "risk": True,
+        "category": "Legal",
+        "severity": "HIGH",
+        "event_date": "",
+        "title": "t",
+        "url": "https://x.example/a_(b)",
+        "label": "Reported by x.example, not verified",
+    }
+    return fact | changes
+
+
+def test_web_facts_stand_apart_with_label_date_and_link(monkeypatch):
+    risk = {"category": "Filing risk", "description": "d", "severity": "LOW"}
+    facts = [_web_fact(), _web_fact(event_date="December 1, 2026")]
+    calls = _render({"risk_factors": [risk], "web_facts": facts}, monkeypatch)
+    texts = [text for _, text in calls]
+    start = next(i for i, text in enumerate(texts) if "not verified" in text)
+    assert start > texts.index("Competitive Position"), "a section of its own, after the filing's"
+    lines = [text for text in texts[start:] if "x.example" in text]
+    assert len(lines) == 2
+    for line in lines:
+        assert "[Reported by x.example, not verified](https://x.example/a_%28b%29)" in line
+        assert "a](" not in line and "$5" not in line.replace(r"\$5", ""), "a stranger's text"
+    assert "date not given" in lines[0] and "December 1, 2026" in lines[1]

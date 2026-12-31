@@ -79,9 +79,12 @@ def test_the_signal_is_labelled_experimental_before_anything_else_is_said():
     assert text.index("Signal:") < text.index(note) < text.index("Executive Summary")
 
 
-def test_web_sources_are_links_in_the_pdf():
-    report = _hostile_report()
-    url = 'https://x.example/?a="1"&b=2'
-    page = {"number": 1, "title": HOSTILE, "url": url}
-    report = DueDiligenceReport.model_validate(report.model_dump() | {"web_sources": [page]})
-    assert b"/URI (https://x.example/?a" in generate_pdf(report)
+def test_web_facts_have_their_own_part_in_the_pdf_with_label_and_link():
+    url = 'https://www.x.example/?a="1"&b=2'
+    fact = {"fact": HOSTILE, "risk": True, "category": "Legal", "severity": "HIGH", "url": url}
+    report = _hostile_report().model_dump() | {"web_facts": [fact]}
+    pdf = generate_pdf(DueDiligenceReport.model_validate(report))
+    text = " ".join(re.findall(r"\((.*?)\) Tj", _pdf_text(pdf)))
+    assert b"/URI (https://www.x.example/?a" in pdf
+    assert "Reported by x.example, not verified" in text and "date not given" in text
+    assert text.index("Recent Developments") < text.index("Reported by x.example")
