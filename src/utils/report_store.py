@@ -31,10 +31,14 @@ def _read(path: str) -> Optional[dict]:
             # Until 2026-12-31 web claims stood among the filing's risks, without a label.
             logger.info("Ignoring saved report %s: its web claims have no label", path)
             return None
+        if not report["financial_snapshot"]["key_metrics"].get("fiscal_year_end"):
+            # Until 2026-12-31 a figure could be from an older year than the filing.
+            logger.info("Ignoring saved report %s: its figures do not say their year", path)
+            return None
         return DueDiligenceReport.model_validate(report).model_dump(mode="json")
     except FileNotFoundError:
         return None
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         logger.warning("Ignoring unreadable saved report %s: %s", path, e)
         return None
 

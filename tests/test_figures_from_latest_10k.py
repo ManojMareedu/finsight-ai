@@ -234,6 +234,12 @@ CONTRACT = "RevenueFromContractWithCustomerExcludingAssessedTax"
         # Zions: the label "Revenues" holds a part of the fee income.
         ({"Revenues": 662, "InterestIncomeExpenseNet": 2627}, "not available"),
         ({"Revenues": 662, "NoninterestIncome": 662}, "not available"),
+        # Chevron: "total revenues and other income" adds the profit of affiliates.
+        (
+            {"Revenues": 189.0, CONTRACT: 184.4, "IncomeLossFromEquityMethodInvestments": 3},
+            "not available",
+        ),
+        ({"Revenues": 189, CONTRACT: 184, "IncomeLossFromEquityMethodInvestments": 1}, "$189.00M"),
         # Contract revenue alone is not the total when there is other income beside it.
         ({CONTRACT: 500, "PremiumsEarnedNet": 100}, "not available"),
         ({CONTRACT: 500, "InterestAndDividendIncomeOperating": 100}, "not available"),
@@ -243,6 +249,15 @@ def test_the_revenue_rule(monkeypatch, tags, shown):
     facts = {tag: [_year(value * 1e6, END)] for tag, value in tags.items()}
     out = _figures(monkeypatch, [_filing()], {"Assets": [_day(1e9, END)], **facts})
     assert out["revenue"] == shown
+
+
+def test_research_labels_that_disagree(monkeypatch):
+    # Johnson & Johnson 2025: $109M under one label, $14,665M under the other.
+    other = "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost"
+    facts = {"Assets": [_day(1e9, END)], "ResearchAndDevelopmentExpense": [_year(109e6, END)]}
+    assert _figures(monkeypatch, [_filing()], facts)["r_and_d_spend"] == "$109.00M"
+    facts[other] = [_year(14_665e6, END)]
+    assert _figures(monkeypatch, [_filing()], facts)["r_and_d_spend"] == "not available"
 
 
 def test_growth_needs_the_year_before_under_the_same_label(monkeypatch):
@@ -295,7 +310,8 @@ def test_the_text_does_not_state_a_figure_that_was_left_out(missing, sentence, s
 
 
 def test_a_text_with_nothing_left_says_not_available():
-    out = synthesis._without_left_out_figures("Revenue fell 3.7%.", {"revenue": "not available"})
+    metrics = {"revenue": "not available", "revenue_growth_yoy": "not available"}
+    out = synthesis._without_left_out_figures("Revenue fell 3.7%.", metrics)
     assert out == "Not available."
 
 

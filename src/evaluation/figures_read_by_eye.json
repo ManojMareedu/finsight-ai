@@ -1,0 +1,108 @@
+{
+ "_note": "Figures the reader could not find by itself, with the words and numbers printed in the filing.",
+ "C": {
+  "net_income": 14306000000.0,
+  "words": "Citigroup's net income 14,306"
+ },
+ "USB": {
+  "revenue": 28656000000.0,
+  "revenue_growth_yoy": 4.374430886905856,
+  "words": "Total net revenue 28,656 27,455"
+ },
+ "WFC": {
+  "net_income": 21338000000.0,
+  "words": "Net income (loss) 21,338"
+ },
+ "PGR": {
+  "revenue": 87671000000.0,
+  "revenue_growth_yoy": 16.31773072228413,
+  "eps": 19.29,
+  "words": "Total revenues 87,671 75,372; Basic: Earnings per common share 19.29"
+ },
+ "MET": {
+  "eps": 4.74,
+  "words": "Basic 4.74"
+ },
+ "SLB": {
+  "total_assets": 54868000000.0,
+  "debt_ratio": 50.26062550120288,
+  "r_and_d_spend": 709000000.0,
+  "words": "54,868 above LIABILITIES AND EQUITY; 27,577 above Equity; Research & engineering 709"
+ },
+ "DVN": {
+  "revenue": 17188000000.0,
+  "revenue_growth_yoy": 7.8293601003764035,
+  "net_income": 2642000000.0,
+  "eps": 4.18,
+  "words": "Total revenues 17,188 15,940; Net earnings attributable to Devon 2,642; Basic net earnings per share 4.18"
+ },
+ "SO": {
+  "debt_ratio": 75.0404572309273,
+  "words": "Total Liabilities 116,853; Total Assets 155,720"
+ },
+ "AEP": {
+  "debt_ratio": 71.8189760615062,
+  "words": "TOTAL LIABILITIES 82,204; TOTAL ASSETS 114,460"
+ },
+ "EXC": {
+  "debt_ratio": 75.29553058248263,
+  "words": "Total liabilities 87,772; Total assets 116,570"
+ },
+ "ABT": {
+  "total_assets": 86713000000.0,
+  "words": "86,713 at the end of Assets, Total Assets 86,713 in the segment note"
+ },
+ "AMT": {
+  "total_assets": 63190400000.0,
+  "debt_ratio": 83.61254241150554,
+  "words": "TOTAL 63,190.4; Total liabilities 52,835.1"
+ },
+ "SPG": {
+  "revenue": 6364505000.0,
+  "revenue_growth_yoy": 6.718990146882908,
+  "total_assets": 40606466000.0,
+  "words": "Total revenue 6,364,505 5,963,798; Total assets 40,606,466 (thousands)"
+ },
+ "BA": {
+  "gross_margin": 4.794160714485319,
+  "words": "Total costs and expenses (85,174), then 4,289; Total revenues 89,463"
+ },
+ "DE": {
+  "revenue": 47704000000.0,
+  "revenue_growth_yoy": 4.421679362577713,
+  "words": "Net Sales and Revenues, Total 47,704 45,684"
+ },
+ "RIVN": {
+  "eps": -3.07,
+  "words": "Net loss per share, basic and diluted (3.07)"
+ },
+ "NFLX": {
+  "r_and_d_spend": 3391390000.0,
+  "words": "Technology and development 3,391,390 (thousands)"
+ },
+ "GIS": {
+  "r_and_d_spend": 256000000.0,
+  "words": "Research and development expense 256.0"
+ },
+ "CHD": {
+  "r_and_d_spend": 145600000.0,
+  "words": "research and development expenses in the amount of $145.6"
+ },
+ "F": {
+  "r_and_d_spend": 9400000000.0,
+  "words": "Engineering, research, and development 8.2 8.0 9.4 (billions, 2023 to 2025)"
+ },
+ "CROX": {
+  "r_and_d_spend": 29600000.0,
+  "words": "expenses of $29.6 million ... in research, design, and development"
+ },
+ "COST": {
+  "gross_margin": 12.82351544099698,
+  "words": "Merchandise costs 264,279; Total revenue 303,154"
+ },
+ "ZION": {
+  "revenue": 3385000000.0,
+  "revenue_growth_yoy": 8.146964856230031,
+  "words": "No total line. Net interest income 2,627 2,430 plus Total noninterest income 758 700"
+ }
+}

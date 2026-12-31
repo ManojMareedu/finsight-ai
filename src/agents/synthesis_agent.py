@@ -11,7 +11,7 @@ from src.models.schemas import (
     InvestmentSignal,
     WebFact,
 )
-from src.utils.data_fetchers import get_company_cik, get_latest_10k_date
+from src.utils.data_fetchers import NOT_AVAILABLE, get_company_cik, get_latest_10k_date
 from src.utils.llm_client import structured_chat
 
 logger = logging.getLogger(__name__)
@@ -65,7 +65,41 @@ Rules:
   but still provide your best estimate)
 - data_sources_used: SEC sources only (e.g. "SEC 10-K filing 2024-07-30", "EDGAR XBRL facts")
 - Base ALL claims only on provided context. Do not invent numbers.
+- A figure marked "not available" above stays out of the report: do not state it, estimate it
+  or take it from the filing excerpts.
 """
+
+# How a text states one of the figures: the words it goes by, and a number of its kind.
+_MONEY = r"\$\s?\d|\d\s*(?:billion|million|trillion)|\d[BMT]\b"
+_PERCENT = r"\d\s*(?:%|percent)"
+_SALES = r"revenue|\bsales\b|top[- ]line|turnover"
+_STATED = {
+    "revenue": (_SALES, _MONEY),
+    "revenue_growth_yoy": (_SALES, _PERCENT),
+    "net_income": (r"net (?:income|loss|earnings|profit)|\bprofits?\b|\bearned\b", _MONEY),
+    "gross_margin": (r"gross (?:profit )?margin", _PERCENT),
+    "eps": (r"per[- ]share|\bEPS\b", _MONEY),
+    "total_assets": (r"total assets", _MONEY),
+    "debt_ratio": (r"debt[- ]ratio|liabilities|leverage", _PERCENT),
+    "r_and_d_spend": (r"research and development|R&D", _MONEY),
+}
+
+
+def _without_left_out_figures(text: str, metrics: dict) -> str:
+    """The text without the sentences that state a figure we left out. The model may have
+    taken it from an excerpt, where it can be another year's or one segment's."""
+    # ponytail: words and a number in one sentence; also drops a segment's revenue, which is
+    # the safe side.
+    left_out = [_STATED[key] for key in _STATED if metrics.get(key) == NOT_AVAILABLE]
+    kept = [
+        sentence
+        for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z])", text)
+        if not any(
+            re.search(words, sentence, re.I) and re.search(number, sentence, re.I)
+            for words, number in left_out
+        )
+    ]
+    return " ".join(kept) or "Not available."
 
 
 def _compute_confidence(
@@ -84,9 +118,12 @@ def _compute_confidence(
     The weights are a fixed heuristic, not calibrated against outcomes —
     revisit if we ever have labeled report quality to fit them against.
     """
-    edgar_completeness = sum(1 for f in _EXPECTED_EDGAR_FIELDS if financial_metrics.get(f)) / len(
-        _EXPECTED_EDGAR_FIELDS
-    )
+    known = [
+        f
+        for f in _EXPECTED_EDGAR_FIELDS
+        if financial_metrics.get(f, NOT_AVAILABLE) != NOT_AVAILABLE
+    ]
+    edgar_completeness = len(known) / len(_EXPECTED_EDGAR_FIELDS)
 
     try:
         age_days = (datetime.date.today() - datetime.date.fromisoformat(data_as_of)).days
@@ -258,7 +295,19 @@ def synthesis_agent(state: DueDiligenceState) -> dict:
         for key in financial_metrics:
             if key not in llm_metrics:
                 logger.warning(f"{company}: LLM omitted EDGAR metric '{key}'")
-        report.financial_snapshot.key_metrics = dict(financial_metrics)
+        snapshot = report.financial_snapshot
+        snapshot.key_metrics = dict(financial_metrics)
+        for part, names in (
+            (report, ("executive_summary", "competitive_position")),
+            (snapshot, ("revenue_trend", "profitability_summary", "debt_assessment")),
+        ):
+            for name in names:
+                text = _without_left_out_figures(getattr(part, name), financial_metrics)
+                setattr(part, name, text)
+        developments = (
+            _without_left_out_figures(d, financial_metrics) for d in report.recent_developments
+        )
+        report.recent_developments = [d for d in developments if d != "Not available."]
 
     # Nor is the company: the report is about the issuer whose filing was read.
     report.company_name = company

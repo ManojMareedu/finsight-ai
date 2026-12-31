@@ -1,3 +1,4 @@
+import datetime
 import logging
 import re
 import time
@@ -338,18 +339,39 @@ def _submission_pages(data: dict) -> Iterator[dict]:
             logger.warning(f"Could not fetch older submissions page {name}: {e}")
 
 
+class AnnualFiling(NamedTuple):
+    form: str  # "10-K", or "10-K/A" for a changed one
+    accession: str
+    document: str
+    filed: str
+    year_end: str
+
+
+def _annual_filings(data: dict) -> list[AnnualFiling]:
+    """The newest 10-K last, after any changes to it (10-K/A), newest first. Empty if the
+    company has no 10-K."""
+    found: list[AnnualFiling] = []
+    for page in _submission_pages(data):
+        forms = page.get("form", [])
+        for row in zip(
+            forms,
+            page.get("accessionNumber", []),
+            page.get("primaryDocument", []),
+            page.get("filingDate", []),
+            page.get("reportDate") or [""] * len(forms),
+        ):
+            filing = AnnualFiling(*row)
+            if filing.form == "10-K":
+                return [f for f in found if f.year_end == filing.year_end] + [filing]
+            if filing.form == "10-K/A":
+                found.append(filing)
+    return []
+
+
 def _latest_10k(data: dict) -> Optional[tuple[str, str, str]]:
     """(accession, primary document, filing date) of the newest 10-K, or None."""
-    for page in _submission_pages(data):
-        for form, accnum, filed, doc in zip(
-            page.get("form", []),
-            page.get("accessionNumber", []),
-            page.get("filingDate", []),
-            page.get("primaryDocument", []),
-        ):
-            if form == "10-K":
-                return accnum, doc, filed
-    return None
+    filings = _annual_filings(data)
+    return (filings[-1].accession, filings[-1].document, filings[-1].filed) if filings else None
 
 
 def _fetch_submissions_json(cik: str) -> Optional[dict]:
@@ -404,12 +426,117 @@ def get_latest_10k_html(cik: str) -> str:
     return ""
 
 
-def get_financials_from_edgar(cik: str) -> dict:
+NOT_AVAILABLE = "not available"
+FIGURES = (
+    "revenue",
+    "revenue_growth_yoy",
+    "net_income",
+    "gross_margin",
+    "eps",
+    "total_assets",
+    "debt_ratio",
+    "r_and_d_spend",
+)
+
+# Labels of the total line of an income statement.
+_TOTAL_REVENUE = (
+    "Revenues",
+    "RevenuesNetOfInterestExpense",
+    "RegulatedAndUnregulatedOperatingRevenue",
+    "SalesRevenueNet",
+)
+# Labels of revenue from customer contracts: the total for a company that earns nothing else.
+_CONTRACT_REVENUE = (
+    "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "RevenueFromContractWithCustomerIncludingAssessedTax",
+)
+# A company that reports one of these earns more than its contract revenue.
+_OTHER_REVENUE = (
+    "RevenueNotFromContractWithCustomer",
+    "InterestAndDividendIncomeOperating",
+    "PremiumsEarnedNet",
+    "OperatingLeaseLeaseIncome",
+)
+
+
+def _days(start: str, end: str) -> int:
+    return (datetime.date.fromisoformat(end) - datetime.date.fromisoformat(start)).days
+
+
+def _filing_facts(us_gaap: dict, accession: str, year_end: str) -> tuple[str, dict, dict]:
+    """What one filing reports for its own fiscal year: (the day that year ended, the
+    figures of that year, the figures of the year before).
+
+    A concept with two different values for the same year is left out. The filing's date and
+    the date on its figures can differ by a few days in a 52/53-week year.
     """
-    Pull key financial metrics from SEC EDGAR XBRL company facts.
-    Endpoint: https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json
-    Returns the most recent reported value for each metric.
+    found: dict[str, dict[str, set[float]]] = {}
+    for concept, data in us_gaap.items():
+        for unit in ("USD", "USD/shares"):
+            for fact in data.get("units", {}).get(unit, []):
+                start, end = fact.get("start"), fact.get("end")
+                if fact.get("accn") != accession or fact.get("val") is None or not end:
+                    continue
+                # Balance-sheet figures are for one day and have no start.
+                if start and not 350 <= _days(start, end) <= 380:
+                    continue
+                found.setdefault(end, {}).setdefault(concept, set()).add(float(fact["val"]))
+
+    def single(end: str) -> dict[str, float]:
+        return {c: next(iter(v)) for c, v in found.get(end, {}).items() if len(v) == 1}
+
+    # Of the days near the year end, the one with most figures: a stray date has few.
+    near = [end for end in found if year_end and abs(_days(year_end, end)) <= 7]
+    if not near:
+        return "", {}, {}
+    current = max(near, key=lambda end: (len(found[end]), end))
+    before = [end for end in found if 350 <= _days(end, current) <= 380]
+    previous = max(before, key=lambda end: (len(found[end]), end), default="")
+    return current, single(current), single(previous)
+
+
+def _revenue_concept(facts: dict[str, float]) -> Optional[str]:
+    """The label that holds total revenue, the total line of the income statement, or None.
+
+    1. A total label wins over revenue from customer contracts, which is a part of it.
+    2. Two total labels that disagree, or a total smaller than one of its parts: none.
+    3. A total that is mostly a small step above contract revenue because it adds the profit of
+       affiliates ("total revenues and other income", Chevron): none.
+    4. Without a total label, contract revenue counts only if the company reports no other
+       kind of revenue, and only if its labels (with and without sales tax) agree.
     """
+    totals = [c for c in _TOTAL_REVENUE if c in facts]
+    contracts = [c for c in _CONTRACT_REVENUE if c in facts]
+    candidates = totals or contracts
+    if len({facts[c] for c in candidates}) != 1:
+        return None
+    revenue = facts[candidates[0]]
+    if totals:
+        parts = [facts[c] for c in (*contracts, "InterestIncomeExpenseNet") if c in facts]
+        # Some banks put the label "Revenues" on their fee income, or on a part of it.
+        partial = revenue < max(parts, default=revenue) or revenue == facts.get("NoninterestIncome")
+        gap = revenue - max((facts[c] for c in contracts), default=revenue)
+        if 0 < gap < 0.05 * revenue and "RevenueNotFromContractWithCustomer" not in facts:
+            partial |= facts.get("IncomeLossFromEquityMethodInvestments", 0) > gap / 2
+    else:
+        partial = any(facts.get(c) for c in _OTHER_REVENUE)
+    return None if partial else candidates[0]
+
+
+def get_financials_from_edgar(cik: str) -> dict[str, str]:
+    """
+    Key figures of the latest 10-K, from SEC EDGAR XBRL company facts.
+
+    Every figure belongs to that one filing and its fiscal year, and a ratio uses figures of
+    matching years. What the filing does not report under a known label is "not available":
+    a wrong number is worse than a missing one. Empty if the filing has no figure at all.
+    """
+    data = _fetch_submissions_json(cik)
+    filings = _annual_filings(data) if data else []
+    if not filings:
+        logger.warning(f"No 10-K for CIK {cik}: no figures")
+        return {}
+
     url = f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik.zfill(10)}.json"
 
     def _fetch():
@@ -419,173 +546,67 @@ def get_financials_from_edgar(cik: str) -> dict:
 
     try:
         _throttle_edgar()
-        facts = retry_with_backoff(_fetch).json()
+        us_gaap = retry_with_backoff(_fetch).json().get("facts", {}).get("us-gaap", {})
     except Exception as e:
         logger.warning(f"EDGAR company facts fetch failed for CIK {cik}: {e}")
         return {}
 
-    us_gaap = facts.get("facts", {}).get("us-gaap", {})
+    # A changed 10-K (10-K/A) counts only if it brings its own statements; most only add
+    # a missing part. Its figures then replace all of the first filing's.
+    for filing in filings:
+        year_end, facts, before = _filing_facts(us_gaap, filing.accession, filing.year_end)
+        if filing.form == "10-K" or "Assets" in facts:
+            break
 
-    result = {}
+    result = dict.fromkeys(FIGURES, NOT_AVAILABLE)
 
-    # Each helper pulls the most recent annual (10-K) value for a GAAP concept
-    revenue = _latest_annual(
-        us_gaap,
-        [
-            "RevenueFromContractWithCustomerExcludingAssessedTax",
-            "Revenues",
-            "SalesRevenueNet",
-        ],
-    )
-
-    if revenue:
+    concept = _revenue_concept(facts)
+    revenue = facts[concept] if concept else None
+    if concept and revenue:
         result["revenue"] = _fmt_large(revenue)
+        # Same label in both years: two labels are two different measures.
+        previous = before.get(concept)
+        if previous and previous > 0:
+            growth = (revenue - previous) / previous * 100
+            # Above 300% it is more likely a bad comparison than real growth.
+            if abs(growth) <= 300:
+                result["revenue_growth_yoy"] = f"{growth:.1f}%"
 
-    revenue_growth = _revenue_growth(
-        us_gaap,
-        [
-            "RevenueFromContractWithCustomerExcludingAssessedTax",
-            "Revenues",
-            "SalesRevenueNet",
-        ],
-    )
-
-    if revenue_growth is not None:
-        result["revenue_growth_yoy"] = f"{revenue_growth:.1f}%"
-
-    net_income = _latest_annual(us_gaap, ["NetIncomeLoss"])
-    if net_income:
+    net_income = facts.get("NetIncomeLoss")
+    # More profit than revenue: one of the two is not what its label says.
+    implausible = bool(net_income and revenue and net_income > revenue)
+    if net_income and not implausible:
         result["net_income"] = _fmt_large(net_income)
 
-    gross_profit = _latest_annual(us_gaap, ["GrossProfit"])
-    if gross_profit and revenue:
-        margin = (gross_profit / revenue) * 100
-        # Sanity check: margin under 2% means EDGAR GrossProfit
-        # excludes major cost items for this company (common with
-        # retailers like Amazon who bury fulfillment in COGS).
-        # Drop it rather than show a misleading number.
-        if margin >= 2.0:
+    gross_profit = facts.get("GrossProfit")
+    if gross_profit and revenue and not implausible:
+        margin = gross_profit / revenue * 100
+        # Under 2% the label leaves out major costs (retailers); over 100% is impossible.
+        if 2.0 <= margin <= 100.0:
             result["gross_margin"] = f"{margin:.1f}%"
-        else:
-            logger.warning(
-                f"Gross margin {margin:.1f}% < 2% for CIK {cik} — "
-                f"likely incomplete GAAP GrossProfit, dropping"
-            )
 
-    eps = _latest_annual(
-        us_gaap,
-        [
-            "EarningsPerShareBasic",
-            "EarningsPerShareDiluted",
-        ],
-    )
+    eps = facts.get("EarningsPerShareBasic", facts.get("EarningsPerShareDiluted"))
     if eps:
-        result["eps"] = f"${eps:.2f}"
+        result["eps"] = f"{'-' if eps < 0 else ''}${abs(eps):.2f}"
 
-    assets = _latest_annual(us_gaap, ["Assets"])
+    assets, liabilities = facts.get("Assets"), facts.get("Liabilities")
     if assets:
         result["total_assets"] = _fmt_large(assets)
+        if liabilities:
+            result["debt_ratio"] = f"{liabilities / assets * 100:.1f}%"
 
-    liabilities = _latest_annual(us_gaap, ["Liabilities"])
-    if liabilities and assets:
-        debt_ratio = (liabilities / assets) * 100
-        result["debt_ratio"] = f"{debt_ratio:.1f}%"
+    research = facts.get("ResearchAndDevelopmentExpense")
+    # Johnson & Johnson uses this label for a part, and the second one for the full expense.
+    in_full = facts.get("ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost", research)
+    if research and research == in_full:
+        result["r_and_d_spend"] = _fmt_large(research)
 
-    rd = _latest_annual(us_gaap, ["ResearchAndDevelopmentExpense"])
-    if rd:
-        result["r_and_d_spend"] = _fmt_large(rd)
-
-    if "revenue" in result and "net_income" in result:
-        try:
-            rev = _parse_fmt_large(result["revenue"])
-            ni = _parse_fmt_large(result["net_income"])
-            if rev and ni and ni > rev:
-                logger.warning(
-                    f"Sanity check failed for CIK {cik}: "
-                    f"net_income {result['net_income']} > revenue {result['revenue']}. "
-                    f"Dropping unreliable derived metrics."
-                )
-                result.pop("net_income", None)
-                result.pop("gross_margin", None)
-        except Exception:
-            pass
-
-    # Sanity check: gross margin over 100% is only valid for software/services companies
-    # Values like 570% always indicate a period mismatch
-    if "gross_margin" in result:
-        try:
-            gm = float(result["gross_margin"].replace("%", ""))
-            if gm > 100:
-                logger.warning(
-                    f"Gross margin {result['gross_margin']} > 100% for CIK {cik} — dropping"
-                )
-                result.pop("gross_margin", None)
-        except Exception:
-            pass
-
-    logger.info(f"EDGAR financials for CIK {cik}: {result}")
-    return result
-
-
-def _latest_annual(us_gaap: dict, concept_names: list) -> Optional[float]:
-    """
-    Try all concept names, return the value with the most recent fiscal year end.
-    Previously returned on the first concept with any data — this caused stale
-    values when a company switches GAAP concepts between filing years (e.g.
-    Nvidia moved from RevenueFromContract... to Revenues after FY2022).
-    """
-    import datetime
-
-    best_entry: Optional[dict] = None
-    best_end: str = ""
-
-    for concept in concept_names:
-        data = us_gaap.get(concept, {})
-        units = data.get("units", {})
-        values = units.get("USD") or units.get("USD/shares") or []
-
-        annual = [v for v in values if v.get("form") == "10-K" and v.get("val") is not None]
-        if not annual:
-            continue
-
-        # Deduplicate by fiscal year end, keep latest filing per period
-        by_period: dict[str, dict] = {}
-        for entry in annual:
-            end = entry.get("end", "")
-            filed = entry.get("filed", "")
-            if not end:
-                continue
-            if end not in by_period or filed > by_period[end].get("filed", ""):
-                by_period[end] = entry
-
-        # Keep confirmed full-year periods (300+ days). Balance-sheet concepts
-        # (Assets, Liabilities) are instant facts and carry no start date at
-        # all — they are point-in-time by definition, so the duration check
-        # cannot apply to them. Requiring a start silently dropped every one of
-        # them, which is why total_assets and debt_ratio never reached a report.
-        for entry in by_period.values():
-            start = entry.get("start", "")
-            end = entry.get("end", "")
-            if not end:
-                continue
-            if start:
-                try:
-                    days = (
-                        datetime.date.fromisoformat(end) - datetime.date.fromisoformat(start)
-                    ).days
-                    if days < 300:
-                        continue
-                except Exception:
-                    continue
-
-            # Keep track of the entry with the most recent fiscal year end
-            if end > best_end:
-                best_end = end
-                best_entry = entry
-
-    if best_entry:
-        return float(best_entry["val"])
-    return None
+    left_out = [key for key, value in result.items() if value == NOT_AVAILABLE]
+    logger.info(f"CIK {cik}, {filing.accession}, year ended {year_end}: left out {left_out}")
+    if len(left_out) == len(result):
+        return {}
+    source = f"{filing.form} filed {filing.filed}"
+    return {"fiscal_year_end": year_end, "figures_from": source, **result}
 
 
 def _fmt_large(value: float) -> str:
@@ -604,105 +625,6 @@ def _fmt_large(value: float) -> str:
     return f"{sign}${magnitude:,.0f}"
 
 
-def _parse_fmt_large(value_str: str) -> Optional[float]:
-    """Parse a _fmt_large formatted string back to float for sanity checks."""
-    try:
-        clean = value_str.replace("$", "").replace(",", "").strip()
-        if clean.endswith("T"):
-            return float(clean[:-1]) * 1_000_000_000_000
-        if clean.endswith("B"):
-            return float(clean[:-1]) * 1_000_000_000
-        if clean.endswith("M"):
-            return float(clean[:-1]) * 1_000_000
-        return float(clean)
-    except Exception:
-        return None
-
-
-def _revenue_growth(us_gaap: dict, concept_names: list) -> Optional[float]:
-    """
-    Calculate YoY revenue growth from the two most recent full-year values
-    within a single GAAP concept. Never diffs across concepts: pooling
-    RevenueFromContractWithCustomerExcludingAssessedTax against Revenues (the
-    Nvidia case _latest_annual's docstring calls out) compares two different
-    measures and produces a confidently wrong number. Each concept is checked
-    independently and the candidate with the most recent qualifying pair wins.
-    """
-    import datetime
-
-    best_growth: Optional[float] = None
-    best_end: str = ""
-
-    for concept in concept_names:
-        data = us_gaap.get(concept, {})
-        values = data.get("units", {}).get("USD", [])
-
-        annual = [v for v in values if v.get("form") == "10-K" and v.get("val") is not None]
-        if not annual:
-            continue
-
-        # Deduplicate by period end, keep latest filing per period
-        by_period: dict[str, dict] = {}
-        for entry in annual:
-            end = entry.get("end", "")
-            filed = entry.get("filed", "")
-            if not end:
-                continue
-            if end not in by_period or filed > by_period[end].get("filed", ""):
-                by_period[end] = entry
-
-        full_year = []
-        for entry in by_period.values():
-            start = entry.get("start", "")
-            end = entry.get("end", "")
-            if not start or not end:
-                continue
-            try:
-                days = (datetime.date.fromisoformat(end) - datetime.date.fromisoformat(start)).days
-                if days >= 300:
-                    full_year.append(entry)
-            except Exception:
-                continue
-
-        if len(full_year) < 2:
-            continue
-
-        full_year.sort(key=lambda x: x["end"], reverse=True)
-        current, previous = full_year[0], full_year[1]
-
-        # The two periods must be adjacent fiscal years, not just the two
-        # most recent full-year filings on file — a gap (e.g. a restated or
-        # skipped year) makes the delta meaningless as a YoY rate.
-        try:
-            gap_days = (
-                datetime.date.fromisoformat(current["end"])
-                - datetime.date.fromisoformat(previous["end"])
-            ).days
-        except Exception:
-            continue
-        if not (300 <= gap_days <= 430):
-            continue
-
-        if previous["val"] == 0:
-            continue
-
-        growth = ((float(current["val"]) - float(previous["val"])) / float(previous["val"])) * 100
-
-        if abs(growth) > 300:
-            logger.warning(
-                f"Revenue growth {growth:.1f}% for concept {concept} exceeds the "
-                "plausible bound (>300%) — dropping instead of reporting a likely "
-                "bad comparison"
-            )
-            continue
-
-        if current["end"] > best_end:
-            best_end = current["end"]
-            best_growth = round(growth, 3)
-
-    return best_growth
-
-
 def get_latest_10k_date(cik: str) -> Optional[str]:
     """
     Returns the filing date of the most recent 10-K for a company.
@@ -713,3 +635,9 @@ def get_latest_10k_date(cik: str) -> Optional[str]:
         return None
     latest = _latest_10k(data)
     return latest[2] if latest else None  # e.g. "2024-07-30"
+
+
+def changed_10k_since(cik: str, day: str) -> bool:
+    """Whether a change to the latest 10-K was filed on that day or later."""
+    filings = _annual_filings(_fetch_submissions_json(cik) or {})
+    return any(filing.filed >= day for filing in filings[:-1])
