@@ -1,7 +1,7 @@
 import datetime
 import logging
 import re
-from typing import Any
+from typing import Any, Optional
 
 from src.agents.risk_agent import no_evidence, wrap_untrusted
 from src.graph.state import DueDiligenceState
@@ -11,7 +11,13 @@ from src.models.schemas import (
     InvestmentSignal,
     WebFact,
 )
-from src.utils.data_fetchers import NOT_AVAILABLE, get_company_cik, get_latest_10k_date
+from src.utils.data_fetchers import (
+    EPS_NAMES,
+    NOT_AVAILABLE,
+    OTHER_EPS,
+    get_company_cik,
+    get_latest_10k_date,
+)
 from src.utils.llm_client import structured_chat
 
 logger = logging.getLogger(__name__)
@@ -67,6 +73,7 @@ Rules:
 - Base ALL claims only on provided context. Do not invent numbers.
 - A figure marked "not available" above stays out of the report: do not state it, estimate it
   or take it from the filing excerpts.
+- Basic and diluted EPS are two figures. Call the one above by the name it has there.
 """
 
 # How a text states one of the figures: the words it goes by, and a number of its kind.
@@ -78,11 +85,38 @@ _STATED = {
     "revenue_growth_yoy": (_SALES, _PERCENT),
     "net_income": (r"net (?:income|loss|earnings|profit)|\bprofits?\b|\bearned\b", _MONEY),
     "gross_margin": (r"gross (?:profit )?margin", _PERCENT),
-    "eps": (r"per[- ]share|\bEPS\b", _MONEY),
+    "eps": (r"per[- ](?:\w+[- ]){0,2}share|\bEPS\b", _MONEY),
     "total_assets": (r"total assets", _MONEY),
     "debt_ratio": (r"debt[- ]ratio|liabilities|leverage", _PERCENT),
     "r_and_d_spend": (r"research and development|R&D", _MONEY),
 }
+
+
+_SENTENCE_END = r"(?<=[.!?])\s+(?=[A-Z])"
+_AMOUNT = r"(?<![\d.,])\d*\.?\d+(?!\.?\d|\s*(?:[mb]illion|trillion|%|percent))"
+
+
+def _without_misnamed_eps(text: str, basic: Optional[str], diluted: Optional[str]) -> str:
+    """The text without the sentences that call basic EPS diluted, or the other way round."""
+    values = {
+        kind: abs(float(shown.replace("$", "").replace(",", "")))
+        for kind, shown in (("basic", basic), ("dilut", diluted))
+        if shown
+    }
+    if len(values) == 2 and values["basic"] == values["dilut"]:
+        return text
+
+    def misnamed(sentence: str) -> bool:
+        words = list(dict.fromkeys(re.findall("basic|dilut", sentence.lower())))
+        amounts = [float(n) for n in re.findall(_AMOUNT, sentence, re.I)]
+        numbers = list(dict.fromkeys(k for n in amounts for k, v in values.items() if n == v))
+        # Every name needs its own number, and two names stand in the order of the numbers.
+        return bool(numbers) and (
+            not set(words) <= set(numbers) or (len(words) == 2 and words != numbers)
+        )
+
+    kept = [sentence for sentence in re.split(_SENTENCE_END, text) if not misnamed(sentence)]
+    return " ".join(kept) or "Not available."
 
 
 def _without_left_out_figures(text: str, metrics: dict) -> str:
@@ -93,7 +127,7 @@ def _without_left_out_figures(text: str, metrics: dict) -> str:
     left_out = [_STATED[key] for key in _STATED if metrics.get(key) == NOT_AVAILABLE]
     kept = [
         sentence
-        for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z])", text)
+        for sentence in re.split(_SENTENCE_END, text)
         if not any(
             re.search(words, sentence, re.I) and re.search(number, sentence, re.I)
             for words, number in left_out
@@ -121,7 +155,10 @@ def _compute_confidence(
     known = [
         f
         for f in _EXPECTED_EDGAR_FIELDS
-        if financial_metrics.get(f, NOT_AVAILABLE) != NOT_AVAILABLE
+        if any(
+            financial_metrics.get(name, NOT_AVAILABLE) != NOT_AVAILABLE
+            for name in (f, *(EPS_NAMES.values() if f == "eps" else ()))
+        )
     ]
     edgar_completeness = len(known) / len(_EXPECTED_EDGAR_FIELDS)
 
@@ -228,7 +265,8 @@ def synthesis_agent(state: DueDiligenceState) -> dict:
         logger.warning(f"Could not fetch filing date for {company}: {e}")
 
     # --- Build context strings ---
-    financial_metrics = state.get("financial_metrics", {}) or {}
+    financial_metrics = dict(state.get("financial_metrics") or {})
+    other_eps = financial_metrics.pop(OTHER_EPS, None)
     edgar_context = (
         "\n".join(f"{k}: {v}" for k, v in financial_metrics.items())
         or "No EDGAR figures available."
@@ -297,16 +335,21 @@ def synthesis_agent(state: DueDiligenceState) -> dict:
                 logger.warning(f"{company}: LLM omitted EDGAR metric '{key}'")
         snapshot = report.financial_snapshot
         snapshot.key_metrics = dict(financial_metrics)
+        # The other one is the diluted figure: basic comes first where the filing has it.
+        basic = financial_metrics.get("basic EPS")
+        diluted = financial_metrics.get("diluted EPS", other_eps)
+
+        def cleaned(text: str) -> str:
+            text = _without_misnamed_eps(text, basic, diluted)
+            return _without_left_out_figures(text, financial_metrics)
+
         for part, names in (
             (report, ("executive_summary", "competitive_position")),
             (snapshot, ("revenue_trend", "profitability_summary", "debt_assessment")),
         ):
             for name in names:
-                text = _without_left_out_figures(getattr(part, name), financial_metrics)
-                setattr(part, name, text)
-        developments = (
-            _without_left_out_figures(d, financial_metrics) for d in report.recent_developments
-        )
+                setattr(part, name, cleaned(getattr(part, name)))
+        developments = [cleaned(d) for d in report.recent_developments]
         report.recent_developments = [d for d in developments if d != "Not available."]
 
     # Nor is the company: the report is about the issuer whose filing was read.

@@ -154,14 +154,22 @@ def _row(tables: list[Table], patterns: tuple[str, ...]) -> Optional[list[float]
     return None
 
 
-def _per_share(table: Table) -> list[float]:
-    """Earnings per share: the numbers under or beside those words, not the share counts."""
-    out, since = [], 99
+def _per_share(table: Table) -> dict[str, list[float]]:
+    """Earnings per share, basic and diluted apart: the numbers under or beside those words,
+    not the share counts. A row that does not say which kind it is counts for neither."""
+    out: dict[str, list[float]] = {name: [] for name in df.EPS_NAMES.values()}
+    since, kinds = 99, list[str]()
     for label, numbers in table.rows:
-        heading = re.search(r"per[ -](common |ordinary )?share|basic", label, re.I)
-        since = 0 if heading else since + 1
+        named = [
+            k
+            for k, word in (("basic EPS", "basic"), ("diluted EPS", "dilut"))
+            if re.search(word, label, re.I)
+        ]
+        heading = named or re.search(r"per[ -](common |ordinary )?share", label, re.I)
+        since, kinds = (0, named) if heading else (since + 1, kinds)
         if since <= 8 and numbers and abs(numbers[0]) < 200:
-            out.append(numbers[0])
+            for kind in kinds:
+                out[kind].append(numbers[0])
     return out
 
 
@@ -182,7 +190,7 @@ def _research_in_notes(tables: list[Table], html: str) -> list[float]:
 
 def printed(html: str) -> dict[str, list[float]]:
     """The key figures as the statements print them. Net income and earnings per share have
-    several true lines (with and without minorities, basic and diluted): all are given."""
+    several true lines (with and without minorities): all are given."""
     tables = _tables(html)
     income = _best(tables, _INCOME, _INCOME_HEADING)[:1]
     balance = _best(tables, _BALANCE, _BALANCE_HEADING)
@@ -206,7 +214,7 @@ def printed(html: str) -> dict[str, list[float]]:
         and re.search(rf"^(consolidated )?{_PROFIT}", label, re.I)
         and not re.search(r"noncontrolling|per (common )?share|before|continuing", label, re.I)
     ]
-    out["eps"] = _per_share(income[0])
+    out |= _per_share(income[0])
     research = _row(income, _RESEARCH)
     out["r_and_d_spend"] = (
         [abs(research[0]) * scale] if research else _research_in_notes(tables, html)
@@ -219,14 +227,34 @@ def printed(html: str) -> dict[str, list[float]]:
     return out
 
 
-def verdict(shown: Optional[str], on_paper: Optional[list[float]]) -> str:
+def _shown(metrics: dict[str, str], figure: str) -> tuple[str, Optional[str]]:
+    """The name and value the app shows. Earnings per share go by the name of their kind."""
+    names = (*df.EPS_NAMES.values(), figure) if figure == "eps" else (figure,)
+    name = next((n for n in names if n in metrics), figure)
+    return name, metrics.get(name)
+
+
+def _judge(metrics: dict[str, str], on_paper: dict[str, list[float]]) -> dict[str, dict]:
+    out = {}
+    for figure in df.FIGURES:
+        name, value = _shown(metrics, figure)
+        paper = on_paper.get(name)
+        if name == "eps":  # code from before the names: either kind may be meant
+            paper = [n for kind in df.EPS_NAMES.values() for n in on_paper.get(kind, [])]
+        slack = 0.0 if figure == "eps" else 1e-3
+        out[figure] = {"name": name, "shown": value, "verdict": verdict(value, paper, slack)}
+    return out
+
+
+def verdict(shown: Optional[str], on_paper: Optional[list[float]], slack: float = 1e-3) -> str:
     if shown in (None, df.NOT_AVAILABLE):
         return "left out"
     if not on_paper:
         return "not in the statements"
     value, half_step = _parse_display(str(shown).replace("$-", "-$")) or (float("nan"), 0.0)
-    # Statements in millions are rounded too, so allow a little more than the display.
-    close = any(abs(value - paper) <= half_step + abs(paper) * 1e-3 for paper in on_paper)
+    # Statements in millions are rounded too, so allow a little more than the display. Earnings
+    # per share are printed to the cent: no slack, or diluted could pass for basic.
+    close = any(abs(value - paper) <= half_step + abs(paper) * slack + 1e-9 for paper in on_paper)
     return "correct" if close else "WRONG"
 
 
@@ -319,25 +347,19 @@ def _check(job: tuple[str, str, Optional[str]]) -> dict[str, Any]:
         html = f.read()
     on_paper = printed(html)
     by_eye: dict[str, float] = _read_json(BY_EYE_PATH).get(ticker, {})
-    on_paper.update({name: [value] for name, value in by_eye.items() if name in df.FIGURES})
+    on_paper.update({name: [value] for name, value in by_eye.items() if name != "words"})
     now = _app_figures(df, ticker, cik)
     result: dict[str, Any] = {
         "ticker": ticker,
         "fiscal_year_end": now.get("fiscal_year_end"),
         "figures_from": now.get("figures_from"),
-        "now": {
-            f: {"shown": now.get(f), "verdict": verdict(now.get(f), on_paper.get(f))}
-            for f in df.FIGURES
-        },
+        "now": _judge(now, on_paper),
         "in_the_filing": on_paper,
         "read_by_eye": sorted(by_eye),
     }
     if before:
         old = _app_figures(_module_at(before), ticker, cik)
-        result["before"] = {
-            f: {"shown": old.get(f), "verdict": verdict(old.get(f), on_paper.get(f))}
-            for f in df.FIGURES
-        }
+        result["before"] = _judge(old, on_paper)
     return result
 
 
@@ -379,8 +401,10 @@ def main() -> int:
         for r in results:
             for figure, got in r[when].items():
                 if got["verdict"] in ("WRONG", "not in the statements"):
-                    paper = r["in_the_filing"].get(figure)
-                    print(f"  {got['verdict']}: {r['ticker']} {figure} {got['shown']}, {paper}")
+                    paper = r["in_the_filing"].get(got["name"])
+                    print(
+                        f"  {got['verdict']}: {r['ticker']} {got['name']} {got['shown']}, {paper}"
+                    )
     print("\nleft out now:")
     for r in results:
         left_out = [f for f, got in r["now"].items() if got["verdict"] == "left out"]

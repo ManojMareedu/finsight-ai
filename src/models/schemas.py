@@ -137,6 +137,10 @@ class AnalyzeResponse(BaseModel):
 
 
 # Goes with every signal: on the page, in the PDF and in the API.
+SUMMARY_NOTE = (
+    "Written by AI from the filing. The text can contain mistakes. "
+    "The key figures are taken from SEC data."
+)
 SIGNAL_NOTE = (
     "Experimental. This signal can change between runs and has not been checked against "
     "real outcomes. Not investment advice."

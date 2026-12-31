@@ -136,7 +136,8 @@ def test_a_label_that_stopped_years_ago_is_not_available(monkeypatch, concept, f
     facts[concept] = old
     out = _figures(monkeypatch, [_filing()], facts)
     assert out[figure] == "not available"
-    assert set(FIGURES) <= set(out)  # left out in the open, not silently
+    shown = {"eps" if key.endswith("EPS") else key for key in out}
+    assert set(FIGURES) <= shown  # left out in the open, not silently
 
 
 def test_an_older_year_inside_the_newest_filing_is_not_the_current_year(monkeypatch):
@@ -452,6 +453,16 @@ def test_the_model_reads_the_kind_of_eps_and_the_report_shows_only_that_one(monk
 def test_the_check_reads_basic_and_diluted_apart(rows, basic, diluted):
     found = figures_check._per_share(figures_check.Table(rows, 1e6, ""))
     assert (found["basic EPS"], found["diluted EPS"]) == (basic, diluted)
+
+
+def test_the_check_calls_a_diluted_figure_under_the_basic_name_wrong():
+    on_paper = {"basic EPS": [14.26], "diluted EPS": [14.23]}
+    for name, value, found in (
+        ("basic EPS", "$14.26", "correct"),
+        ("basic EPS", "$14.23", "WRONG"),
+        ("diluted EPS", "$14.26", "WRONG"),
+    ):
+        assert figures_check._judge({name: value}, on_paper)["eps"]["verdict"] == found
 
 
 def test_per_diluted_share_counts_as_a_left_out_figure():

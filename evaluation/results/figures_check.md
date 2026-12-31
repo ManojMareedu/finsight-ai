@@ -34,7 +34,16 @@ The rule was written while looking at the first list. So a second and a third li
 
 So expect a rare wrong figure in companies that were not checked.
 
-**Limits.** A figure counts as correct if it is a line of the statement: basic or diluted earnings per share, net income with or without minorities. `r_and_d_spend` is what the company files under that label; for Las Vegas Sands it is "Development", mostly digital gaming and new business. "BK" is now the symbol of a small company, not of Bank of New York.
+**Limits.** A figure counts as correct if it is a line of the statement: net income with or without minorities. `r_and_d_spend` is what the company files under that label; for Las Vegas Sands it is "Development", mostly digital gaming and new business. "BK" is now the symbol of a small company, not of Bank of New York.
+
+## Earnings per share, basic and diluted apart
+
+Added later on 2026-12-31. The tables above accepted either kind, so they could not see that a report called basic EPS
+"diluted". The figure now has the name of its label, and each kind is compared only with its own line, to the cent. All three
+lists again: the totals are the same, **1,129 correct, 0 wrong, 399 left out**; EPS 184, 0 and 7. 183 are basic and 1 is diluted
+(Tyson, which has no single basic figure). 8 companies do not print the word "basic", or print it only in a heading; read by
+eye. Test of the check itself: with the diluted number under the basic name, all 150 companies where the two differ are
+reported as wrong.
 
 ## How revenue is chosen
 

@@ -281,7 +281,7 @@ curl -X POST http://localhost:8000/analyze \
         "revenue_growth_yoy": "6.4%",
         "gross_margin": "46.9%",
         "net_income": "$112.01B",
-        "eps": "$7.49"
+        "basic EPS": "$7.49"
       }
     },
     "risk_factors": [...],
@@ -649,6 +649,11 @@ before their first run, the new code still had 2 wrong figures (KeyCorp) and the
 figure in a company that was not checked. "Left out" also counts what a company does not report, such as a
 bank's research spending. Every figure left out or wrong before: [figures_check.md](evaluation/results/figures_check.md).
 
+**Basic or diluted.** Earnings per share now carry the name of the label they came from, "basic EPS" or, where a filing has
+no basic figure, "diluted EPS". Until 2026-12-31 the name was only "eps", and a live Home Depot report called the basic
+$14.26 "diluted" (the 10-K: basic $14.26, diluted $14.23). The code removes a sentence with the wrong name. The check
+compares each kind with its own line: 184 correct, 0 wrong, 7 left out; 183 are basic, 1 is diluted (Tyson).
+
 **Not corrected:** 9 of the 161 numeric labels in the evaluation set carry the second fault (Zions, ConocoPhillips, Devon,
 Steven Madden, Johnson & Johnson), and one stored model-comparison prompt has Ford's profit of 2024. They are listed in TODO
 P2-34. The 50 retrieval questions use the text of the filings and are not affected.
@@ -658,7 +663,7 @@ P2-34. The 50 retrieval questions use the text of the filings and are not affect
 Two workflows:
 
 - **`.github/workflows/ci.yml`** — on every push to `main` and every pull request:
-  `ruff check`, `black --check`, `mypy src`, and the full test suite (446 tests). Tests mock
+  `ruff check`, `black --check`, `mypy src`, and the full test suite (475 tests). Tests mock
   every LLM and network call, so CI needs no real API key. The root Docker image is
   built on pushes to `main` only, because it bakes a model download and apt build
   dependencies and is too slow for every PR.
@@ -900,6 +905,9 @@ and the time limits (`REPORT_DEADLINE_S` and the `LLM_*` settings) live there to
   the documented ceiling of the single-container deployment, not an oversight.
 - `FINSIGHT_API_KEY` **fails open when unset**. That is safe only because the deployed
   Space publishes port 7860 only. Set it before exposing the API directly.
+- **The text of a report is written by AI and can contain mistakes.** The page and the PDF say so beside the summary. Example: a
+  live report said Home Depot "operates over 1,250 locations across the U.S., Canada, and Mexico". In the 10-K that is
+  its SRS business, in the U.S. and Canada; Home Depot has 2,359 stores. No check here catches such a mix-up.
 - Some key figures are "not available" although the 10-K has them: the company files them under a label the app does not
   know, or the labels do not settle which one is the total. Net income is missing for Ford and Caterpillar, for example.
 - Exact financial figures (revenue, margins) come from EDGAR XBRL, **not** RAG over

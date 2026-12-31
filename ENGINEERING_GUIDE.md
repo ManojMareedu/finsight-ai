@@ -228,6 +228,9 @@ Still live:
 - The EDGAR migration is intentional — do not re-add yfinance. Financial figures
   come from EDGAR XBRL (`get_financials_from_edgar`), not the 10-K text; RAG
   retrieval is for qualitative content only.
+- EPS is stored as `basic EPS` or `diluted EPS`, after its label (`EPS_NAMES`); plain `eps` only means "not available".
+  `other_eps` travels in `financial_metrics` for the wrong-name filter and never reaches a report or a prompt.
+- **Scope since 2026-12-31 (owner):** a wrong key figure, a crash or a leaked key gets fixed. Anything else goes on TODO.
 - Every figure belongs to the newest 10-K and its fiscal year, else it is "not available"; revenue
   follows the rule in `_revenue_concept`. After a change there, run
   `python -m src.evaluation.figures_check` on all three lists (SEC data only). Pass mark: 0 wrong.

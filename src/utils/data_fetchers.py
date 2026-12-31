@@ -438,6 +438,11 @@ FIGURES = (
     "r_and_d_spend",
 )
 
+# The figure "eps" is shown under the name of the label it came from, basic first.
+EPS_NAMES = {"EarningsPerShareBasic": "basic EPS", "EarningsPerShareDiluted": "diluted EPS"}
+# The filing's other one. Not shown: it only serves to find a mix-up in the report's text.
+OTHER_EPS = "other_eps"
+
 # Labels of the total line of an income statement.
 _TOTAL_REVENUE = (
     "Revenues",
@@ -595,9 +600,13 @@ def get_financials_from_edgar(cik: str) -> dict[str, str]:
         if 2.0 <= margin <= 100.0:
             result["gross_margin"] = f"{margin:.1f}%"
 
-    eps = facts.get("EarningsPerShareBasic", facts.get("EarningsPerShareDiluted"))
+    eps = [
+        (name, f"{'-' if facts[concept] < 0 else ''}${abs(facts[concept]):.2f}")
+        for concept, name in EPS_NAMES.items()
+        if facts.get(concept)
+    ]
     if eps:
-        result["eps"] = f"{'-' if eps < 0 else ''}${abs(eps):.2f}"
+        result["eps"] = eps[0][1]
 
     assets, liabilities = facts.get("Assets"), facts.get("Liabilities")
     if assets:
@@ -615,8 +624,11 @@ def get_financials_from_edgar(cik: str) -> dict[str, str]:
     logger.info(f"CIK {cik}, {filing.accession}, year ended {year_end}: left out {left_out}")
     if len(left_out) == len(result):
         return {}
+    if eps:
+        result = {eps[0][0] if key == "eps" else key: value for key, value in result.items()}
     source = f"{filing.form} filed {filing.filed}"
-    return {"fiscal_year_end": year_end, "figures_from": source, **result}
+    other = {OTHER_EPS: eps[1][1]} if len(eps) > 1 else {}
+    return {"fiscal_year_end": year_end, "figures_from": source, **result, **other}
 
 
 def _fmt_large(value: float) -> str:

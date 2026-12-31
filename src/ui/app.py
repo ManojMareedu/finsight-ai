@@ -12,7 +12,7 @@ from urllib.parse import quote
 import requests
 import streamlit as st
 
-from src.models.schemas import SIGNAL_NOTE, WEB_HEADING, WEB_NOTE, saved_sample_label
+from src.models.schemas import SIGNAL_NOTE, SUMMARY_NOTE, WEB_HEADING, WEB_NOTE, saved_sample_label
 
 st.set_page_config(
     page_title="FinSight AI",
@@ -112,6 +112,8 @@ def render_report(report: dict, saved_from: str | None = None, asked_for: str = 
     # --- Executive Summary ---
     st.subheader("Executive Summary")
     st.write(report.get("executive_summary", "No summary available."))
+    if signal != "INSUFFICIENT_DATA":  # that text is ours, not the model's
+        st.caption(SUMMARY_NOTE)
 
     # --- Financial Snapshot + Risk Factors side by side ---
     left, right = st.columns(2)
