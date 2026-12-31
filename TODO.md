@@ -259,6 +259,8 @@ Fixed ones are checked off in place.
   still has the old rule. In `model_bench_inputs.json` Ford's net income is the one of 2024. The 50 questions are fine.
 - [ ] **P2-35 · Figures left out although the 10-K has them:** net income where the company uses another label (Ford,
   Caterpillar, Truist), gross margin where no gross profit is filed, revenue of some banks. See `figures_check.md`.
+- [ ] **P2-36 · The report's text can mix up facts of the filing.** Home Depot: SRS's 1,250 locations written as the whole
+  company's. The page and the PDF warn about it; nothing checks it.
 - [ ] **P1-31 · Questions in a visitor's own words.** The 50 were written from the passages and share
   words with them. Write a second set that does not, to see what keyword search is really worth.
 - [ ] **P2-25 · Sections of Citigroup, Wells Fargo and GE.** Wells Fargo keeps most text in a separate

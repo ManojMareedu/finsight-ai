@@ -7,8 +7,10 @@ import pytest
 
 import src.agents.synthesis_agent as synthesis
 import src.utils.data_fetchers as df
+from src.evaluation import figures_check
 from src.utils import report_store
 
+NA = "not available"
 NEW, OLD = "0000000001-26-000009", "0000000001-18-000001"
 FIGURES = (
     "revenue",
@@ -134,7 +136,8 @@ def test_a_label_that_stopped_years_ago_is_not_available(monkeypatch, concept, f
     facts[concept] = old
     out = _figures(monkeypatch, [_filing()], facts)
     assert out[figure] == "not available"
-    assert set(FIGURES) <= set(out)  # left out in the open, not silently
+    shown = {"eps" if key.endswith("EPS") else key for key in out}
+    assert set(FIGURES) <= shown  # left out in the open, not silently
 
 
 def test_an_older_year_inside_the_newest_filing_is_not_the_current_year(monkeypatch):
@@ -157,7 +160,7 @@ def test_a_net_loss_stays_a_loss(monkeypatch):
         },
     )
     assert out["net_income"] == "-$3.65B"
-    assert out["eps"] == "-$3.07"
+    assert out["basic EPS"] == "-$3.07"
 
 
 def test_a_year_end_that_is_not_december_and_moves_by_some_days(monkeypatch):
@@ -352,7 +355,134 @@ def test_a_text_with_nothing_left_says_not_available():
     assert out == "Not available."
 
 
+# --- basic or diluted ------------------------------------------------------------
+
+
+def _eps(monkeypatch, **values):
+    facts = {
+        f"EarningsPerShare{kind}": [_year(value, END, unit="USD/shares")]
+        for kind, value in values.items()
+    }
+    return _figures(monkeypatch, [_filing()], {"Assets": [_day(5e6, END)], **facts})
+
+
+@pytest.mark.parametrize(
+    "values, name, shown",
+    [
+        ({"Basic": 14.26, "Diluted": 14.23}, "basic EPS", "$14.26"),
+        ({"Diluted": 14.23}, "diluted EPS", "$14.23"),
+        ({}, "eps", "not available"),
+    ],
+)
+def test_earnings_per_share_say_which_kind_they_are(monkeypatch, values, name, shown):
+    out = _eps(monkeypatch, **values)
+    assert {k: v for k, v in out.items() if k in ("eps", "basic EPS", "diluted EPS")} == {
+        name: shown
+    }
+
+
+@pytest.mark.parametrize(
+    "sentence, basic, diluted, stays",
+    [
+        ("Diluted EPS was $14.26.", "$14.26", "$14.23", False),
+        ("It earned $14.26 per diluted share.", "$14.26", "$14.23", False),
+        ("Fully diluted earnings per share were 14.26 dollars.", "$14.26", "$14.23", False),
+        ("Basic and diluted EPS were $14.26.", "$14.26", "$14.23", False),
+        ("Diluted and basic EPS were $14.26 and $14.23.", "$14.26", "$14.23", False),
+        ("Diluted EPS was $14.26.", "$14.26", None, False),
+        ("The diluted loss per share was $3.07.", "-$3.07", "-$3.01", False),
+        ("Basic EPS was $14.23.", None, "$14.23", False),
+        ("Basic EPS was $14.26.", "$14.26", "$14.23", True),
+        ("EPS was $14.26.", "$14.26", "$14.23", True),
+        ("Diluted EPS was $14.23.", "$14.26", "$14.23", True),
+        ("Basic and diluted EPS were $14.26 and $14.23.", "$14.26", "$14.23", True),
+        ("EPS was $14.26 basic and $14.23 diluted.", "$14.26", "$14.23", True),
+        ("Diluted EPS was $0.92.", "$0.92", "$0.92", True),
+        ("Profit was $14.26 billion and EPS was diluted by new shares.", "$14.26", None, True),
+    ],
+)
+def test_a_sentence_with_the_wrong_kind_of_eps_is_removed(sentence, basic, diluted, stays):
+    text = f"Home Depot sells tools in the U.S. today. {sentence} It has strong brands."
+    out = synthesis._without_misnamed_eps(text, basic, diluted)
+    assert (sentence in out) is stays
+    assert out.endswith("It has strong brands.") and out.startswith("Home Depot")
+
+
+def test_the_model_reads_the_kind_of_eps_and_the_report_shows_only_that_one(monkeypatch):
+    sample = json.loads(Path("src/samples/320193.json").read_text(encoding="utf-8"))
+    sample["financial_snapshot"]["profitability_summary"] = "Good year. Diluted EPS was $14.26."
+    sample["recent_developments"] = ["Diluted EPS was $14.26.", "Diluted EPS was $14.23."]
+    prompts = []
+
+    def _write(messages, schema, used):
+        prompts.append(messages[0]["content"])
+        return schema.model_validate(sample)
+
+    monkeypatch.setattr(synthesis, "structured_chat", _write)
+    monkeypatch.setattr(synthesis, "get_company_cik", lambda name: "1")
+    monkeypatch.setattr(synthesis, "get_latest_10k_date", lambda cik: "2026-12-03")
+    metrics = _eps(monkeypatch, Basic=14.26, Diluted=14.23)
+    state = {"company_name": "X", "financial_metrics": metrics, "retrieved_context": ["text"]}
+    report = synthesis.synthesis_agent(state)["final_report"]
+    assert "basic EPS: $14.26" in prompts[0] and "14.23" not in prompts[0]
+    shown = report["financial_snapshot"]["key_metrics"]
+    assert shown["basic EPS"] == "$14.26" and "$14.23" not in shown.values()
+    assert report["financial_snapshot"]["profitability_summary"] == "Good year."
+    assert report["recent_developments"] == ["Diluted EPS was $14.23."]
+
+
+@pytest.mark.parametrize(
+    "rows, basic, diluted",
+    [
+        ([("Basic", [2.0]), ("Diluted", [1.9])], [2.0], [1.9]),
+        ([("Net loss per share, basic and diluted", [-3.07])], [-3.07], [-3.07]),
+        (
+            [
+                ("Basic earnings per share:", []),
+                ("Continuing operations", [2.1]),
+                ("Net income", [2.0]),
+                ("Diluted earnings per share:", []),
+                ("Net income", [1.9]),
+            ],
+            [2.1, 2.0],
+            [1.9],
+        ),
+        ([("Earnings per share", [2.0])], [], []),
+    ],
+)
+def test_the_check_reads_basic_and_diluted_apart(rows, basic, diluted):
+    found = figures_check._per_share(figures_check.Table(rows, 1e6, ""))
+    assert (found["basic EPS"], found["diluted EPS"]) == (basic, diluted)
+
+
+def test_the_check_calls_a_diluted_figure_under_the_basic_name_wrong():
+    on_paper = {"basic EPS": [14.26], "diluted EPS": [14.23]}
+    for name, value, found in (
+        ("basic EPS", "$14.26", "correct"),
+        ("basic EPS", "$14.23", "WRONG"),
+        ("diluted EPS", "$14.26", "WRONG"),
+    ):
+        assert figures_check._judge({name: value}, on_paper)["eps"]["verdict"] == found
+
+
+def test_per_diluted_share_counts_as_a_left_out_figure():
+    text = synthesis._without_left_out_figures("It made $2 per diluted share.", {"eps": NA})
+    assert text == "Not available."
+
+
 # --- saved reports ---------------------------------------------------------------
+
+
+def test_a_saved_report_that_does_not_say_which_eps_is_not_shown_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(report_store, "_path", lambda cik: str(tmp_path / f"{cik}.json"))
+    for key, value, usable in (
+        ("eps", "$14.26", False),
+        ("eps", NA, True),
+        ("basic EPS", "$14.26", True),
+        ("diluted EPS", "$14.23", True),
+    ):
+        report_store.save("1", _saved({"fiscal_year_end": END, key: value}))
+        assert (report_store.load("1") is not None) is usable, (key, value)
 
 
 def _saved(metrics):

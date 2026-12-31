@@ -13,6 +13,7 @@ from typing import Optional
 
 from src.models.schemas import DueDiligenceReport
 from src.utils.config import get_settings
+from src.utils.data_fetchers import NOT_AVAILABLE
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +32,12 @@ def _read(path: str) -> Optional[dict]:
             # Until 2026-12-31 web claims stood among the filing's risks, without a label.
             logger.info("Ignoring saved report %s: its web claims have no label", path)
             return None
-        if not report["financial_snapshot"]["key_metrics"].get("fiscal_year_end"):
+        metrics = report["financial_snapshot"]["key_metrics"]
+        if metrics.get("eps", NOT_AVAILABLE) != NOT_AVAILABLE:
+            # Until 2026-12-31 it did not say basic or diluted, and the text could guess wrong.
+            logger.info("Ignoring saved report %s: its EPS does not say which kind", path)
+            return None
+        if not metrics.get("fiscal_year_end"):
             # Until 2026-12-31 a figure could be from an older year than the filing.
             logger.info("Ignoring saved report %s: its figures do not say their year", path)
             return None

@@ -1504,3 +1504,17 @@ leaves figures out. Details: `evaluation/results/figures_check.md`. 446 tests. N
 
 **Missed earlier:** test reports on Wells Fargo had revenue of 2019, and nobody noticed. The numbers check of the test
 reports compared the text with the figures the app had fetched, so it could not see that those were wrong.
+
+## 2026-12-31 - Basic or diluted EPS
+
+PR 36 is live as `654a060`. Live reports on Hormel, Home Depot and MetLife: all key figures match the 10-K, but the Home Depot
+text called the basic EPS of $14.26 "diluted" (diluted is $14.23). So it was not recorded as the safe version.
+
+**Cause.** The figure was named only "eps". The code takes basic, or diluted when there is no basic one, and did not say which.
+
+**Fix** (branch `eps-name`, failing tests first). The figure has the name of its label on the page, in the PDF, in the API and in
+the prompt. The code removes a sentence that gives the number the wrong name, unless both are the same. Saved reports
+with a plain "eps" are ignored. A note beside the summary says that AI wrote it. `figures_check` compares each kind with its
+own line: 1,129 correct, 0 wrong, 399 left out. 475 tests. No model requests.
+
+**Owner's rule from now on:** a wrong key figure, a crash or a leaked key gets fixed. Anything else goes on the TODO list.

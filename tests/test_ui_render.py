@@ -91,3 +91,12 @@ def test_the_page_shows_the_year_of_the_figures_and_what_is_missing(monkeypatch)
     table = next(text for name, text in calls if name == "table")
     assert "2026-10-25" in table and "not available" in table
     assert any("Key Metrics, fiscal year ended 2026-10-25" in text for _, text in calls)
+
+
+def test_the_page_says_beside_the_summary_that_ai_wrote_it(monkeypatch):
+    calls = _render({"executive_summary": "S.", "investment_signal": "HOLD"}, monkeypatch)
+    texts = [text for _, text in calls]
+    assert texts[texts.index("S.") + 1] == (
+        "Written by AI from the filing. The text can contain mistakes. "
+        "The key figures are taken from SEC data."
+    )

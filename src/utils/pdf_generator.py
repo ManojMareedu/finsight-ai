@@ -9,6 +9,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 
 from src.models.schemas import (
     SIGNAL_NOTE,
+    SUMMARY_NOTE,
     WEB_HEADING,
     WEB_NOTE,
     DueDiligenceReport,
@@ -74,6 +75,8 @@ def generate_pdf(report: DueDiligenceReport, saved_from: str | None = None) -> b
     # Executive Summary
     story.append(Paragraph("Executive Summary", styles["Heading2"]))
     story.append(Paragraph(_esc(report.executive_summary), styles["Normal"]))
+    if report.investment_signal is not InvestmentSignal.INSUFFICIENT_DATA:
+        story.append(Paragraph(f"<i>{SUMMARY_NOTE}</i>", styles["Normal"]))
     story.append(Spacer(1, 6 * mm))
 
     # Financial Snapshot

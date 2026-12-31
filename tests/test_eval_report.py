@@ -296,3 +296,9 @@ def test_document_level_citation_is_not_attributed_but_a_quoted_passage_is():
     assert pe.citation_attribution(document_level, [chunk])["value"] == 0.0
     assert pe.citation_attribution(too_short, [chunk])["value"] == 0.0
     assert pe.citation_attribution(passage_level, [chunk])["value"] == 1.0
+
+
+def test_numeric_accuracy_finds_eps_under_the_name_of_its_kind():
+    labels = {"eps": {**_label("$7.47", 7.4705), "concept": "EarningsPerShareBasic"}}
+    assert pe.numeric_accuracy({"basic EPS": "$7.47"}, labels)["value"] == 1.0
+    assert pe.numeric_accuracy({"diluted EPS": "$7.47"}, labels)["value"] == 0.0

@@ -38,6 +38,7 @@ from src.evaluation.benchmark import (
 )
 from src.evaluation.dataset import EMBEDDING_MODEL, load_golden, load_snapshot
 from src.utils.config import Settings, get_settings
+from src.utils.data_fetchers import EPS_NAMES
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -159,7 +160,8 @@ def numeric_accuracy(key_metrics: dict, labels: dict[str, dict]) -> dict:
     matched = 0
     numeric = 0
     for metric, label in labels.items():
-        actual = key_metrics.get(metric)
+        name = EPS_NAMES.get(label.get("concept", ""), metric)
+        actual = key_metrics.get(name, key_metrics.get(metric))
         raw = label.get("raw")
         parsed = _parse_display(actual) if actual is not None else None
         if raw is not None and parsed is not None:
