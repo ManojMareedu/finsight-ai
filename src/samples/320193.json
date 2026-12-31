@@ -7,6 +7,8 @@
     "profitability_summary": "Net income reached $132.18 billion with a gross margin of 48.8% and earnings per share of $9.01, reflecting robust profitability.",
     "debt_assessment": "The debt ratio stands at 72.3%, indicating a high level of leverage relative to total assets of $404.55 billion.",
     "key_metrics": {
+      "fiscal_year_end": "2026-09-26",
+      "figures_from": "10-K filed 2026-11-03",
       "revenue": "$478.83B",
       "revenue_growth_yoy": "15.1%",
       "net_income": "$132.18B",

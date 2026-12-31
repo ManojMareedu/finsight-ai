@@ -228,6 +228,9 @@ Still live:
 - The EDGAR migration is intentional — do not re-add yfinance. Financial figures
   come from EDGAR XBRL (`get_financials_from_edgar`), not the 10-K text; RAG
   retrieval is for qualitative content only.
+- Every figure belongs to the newest 10-K and its fiscal year, else it is "not available"; revenue
+  follows the rule in `_revenue_concept`. After a change there, run
+  `python -m src.evaluation.figures_check` on all three lists (SEC data only). Pass mark: 0 wrong.
 - When touching the graph state, remember `iterations` uses an `add` reducer:
   return `{"iterations": 1}` to increment, never a running total.
 - Evaluations name one model (`EVAL_MODEL`, or `pin_model`) and never fall back, so every

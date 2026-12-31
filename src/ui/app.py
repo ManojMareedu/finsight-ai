@@ -125,7 +125,9 @@ def render_report(report: dict, saved_from: str | None = None, asked_for: str = 
             st.write(f"**Debt Assessment:** {snap.get('debt_assessment', 'N/A')}")
             metrics = snap.get("key_metrics") or {}
             if metrics:
-                st.write("**Key Metrics:**")
+                year_end = metrics.get("fiscal_year_end")
+                title = "Key Metrics" + (f", fiscal year ended {year_end}" if year_end else "")
+                st.write(f"**{title}:**")
                 rows = [[k, v] for k, v in metrics.items()]
                 # Show as a clean table
                 st.table(rows)

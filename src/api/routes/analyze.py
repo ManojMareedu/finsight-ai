@@ -18,6 +18,7 @@ from src.utils.config import get_settings
 from src.utils.data_fetchers import (
     CompanyLookupUnavailableError,
     CompanyNotResolvedError,
+    changed_10k_since,
     get_latest_10k_date,
     resolve_company,
 )
@@ -151,6 +152,11 @@ def _cached_report(cik: str) -> dict | None:
         return None
     if latest_date and latest_date != cached_date:
         logger.info(f"New 10-K filed for CIK {cik} ({cached_date} -> {latest_date}), cache stale")
+        _report_cache.pop(cik, None)
+        return None
+    # A report without its date is of unknown age: any change counts.
+    if changed_10k_since(cik, report.get("generated_on", "")):
+        logger.info(f"The 10-K of CIK {cik} was changed since the report, writing it again")
         _report_cache.pop(cik, None)
         return None
     if report.get("web_facts"):

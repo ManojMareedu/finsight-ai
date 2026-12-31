@@ -19,7 +19,7 @@ FinSight AI is a portfolio-grade multi-agent system that autonomously researches
 
 Two properties are worth calling out up front, because they are what the engineering work went into:
 
-- **Every financial figure is authoritative SEC data, not model output.** The XBRL values travel through graph state and overwrite the model's transcription after validation, so no number in a report depends on an LLM copying it correctly.
+- **The key figures come from SEC data for the newest 10-K, not from a model.** Each one belongs to that filing and its fiscal year, which the report shows beside them. What the filing does not report under a known label is "not available". This was not always so: until 2026-12-31 some figures were wrong, see [the fault and the check](#key-figures-the-fault-and-the-check).
 - **The system refuses rather than guesses.** If no filing text and no EDGAR figures could be gathered, no report is generated: the reader gets `INSUFFICIENT_DATA` at confidence zero instead of a confident-looking analysis of nothing.
 
 Every report is stamped with the actual 10-K filing date, so readers know exactly how current the data is.
@@ -275,6 +275,8 @@ curl -X POST http://localhost:8000/analyze \
     "financial_snapshot": {
       "revenue_trend": "...",
       "key_metrics": {
+        "fiscal_year_end": "2025-09-27",
+        "figures_from": "10-K filed 2025-10-31",
         "revenue": "$416.16B",
         "revenue_growth_yoy": "6.4%",
         "gross_margin": "46.9%",
@@ -353,9 +355,9 @@ Both probes check something real, and neither ever makes a billable LLM call —
 EDGAR XBRL figures were originally fetched correctly, flattened into a prompt string,
 and re-extracted by the model — which meant no number in a report was verifiable. The
 structured values now travel through graph state (`financial_metrics`) and overwrite
-the model's transcription after validation. Revenue growth additionally requires
-same-concept, adjacent periods within a plausibility bound, so a concept switch between
-filings can't silently produce a nonsense growth rate.
+the model's transcription after validation. All of them come from one filing and one fiscal
+year, and revenue growth compares the same label in adjacent years. If a figure is
+"not available", the code also removes sentences of the report's text that state it.
 
 **Why EDGAR instead of Yahoo Finance or Alpha Vantage**
 
@@ -623,12 +625,40 @@ Low-severity items are logged in `TODO.md` (P2-8 to P2-13).
 
 ---
 
+## Key figures: the fault and the check
+
+**The fault.** Until 2026-12-31 the app took the newest value under a fixed list of labels and never checked its year or
+its filing. Companies change labels. A live report on Hormel Foods showed revenue of $9.17B, the figure of 2017; the 10-K
+says $12.06B. It was found by comparing that report with the filing. The check below then found a second, more common fault:
+a label from the right year that holds only a part of revenue. MetLife was shown with $2.44B instead of $77.08B.
+
+**The fix.** The app finds the newest 10-K first and takes every figure from that filing and its fiscal year. A changed 10-K
+(10-K/A) replaces the figures only if it brings its own statements. Revenue follows a written rule based on the income
+statement; when the labels do not settle it, it is "not available". Saved reports from before are not shown again.
+
+**The check.** `python -m src.evaluation.figures_check` compares the app's figures with the statements printed in the 10-K
+itself, not with the data feed they came from. 191 companies in three lists, eight figures each:
+
+| | Correct | Wrong | Left out | Not checked |
+|---|---|---|---|---|
+| Before | 1,065 | 110 | 342 | 11 |
+| After | 1,129 | 0 | 399 | 0 |
+
+Revenue was wrong for 38 of the 191. **The zero is the result after fixing what the check found.** On two lists chosen
+before their first run, the new code still had 2 wrong figures (KeyCorp) and then 1 (Dollar Tree). So expect a rare wrong
+figure in a company that was not checked. "Left out" also counts what a company does not report, such as a
+bank's research spending. Every figure left out or wrong before: [figures_check.md](evaluation/results/figures_check.md).
+
+**Not corrected:** 9 of the 161 numeric labels in the evaluation set carry the second fault (Zions, ConocoPhillips, Devon,
+Steven Madden, Johnson & Johnson), and one stored model-comparison prompt has Ford's profit of 2024. They are listed in TODO
+P2-34. The 50 retrieval questions use the text of the filings and are not affected.
+
 ## Continuous Integration
 
 Two workflows:
 
 - **`.github/workflows/ci.yml`** — on every push to `main` and every pull request:
-  `ruff check`, `black --check`, `mypy src`, and the full test suite (406 tests). Tests mock
+  `ruff check`, `black --check`, `mypy src`, and the full test suite (446 tests). Tests mock
   every LLM and network call, so CI needs no real API key. The root Docker image is
   built on pushes to `main` only, because it bakes a model download and apt build
   dependencies and is too slow for every PR.
@@ -870,6 +900,8 @@ and the time limits (`REPORT_DEADLINE_S` and the `LLM_*` settings) live there to
   the documented ceiling of the single-container deployment, not an oversight.
 - `FINSIGHT_API_KEY` **fails open when unset**. That is safe only because the deployed
   Space publishes port 7860 only. Set it before exposing the API directly.
+- Some key figures are "not available" although the 10-K has them: the company files them under a label the app does not
+  know, or the labels do not settle which one is the total. Net income is missing for Ford and Caterpillar, for example.
 - Exact financial figures (revenue, margins) come from EDGAR XBRL, **not** RAG over
   the 10-K text — so numeric questions are answered by the data path, not retrieval.
 - RAGAS scores are noisy on free judges; the deterministic retrieval and product

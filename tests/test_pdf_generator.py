@@ -88,3 +88,13 @@ def test_web_facts_have_their_own_part_in_the_pdf_with_label_and_link():
     assert b"/URI (https://www.x.example/?a" in pdf
     assert "Reported by x.example, not verified" in text and "date not given" in text
     assert text.index("Recent Developments") < text.index("Reported by x.example")
+
+
+def test_the_pdf_shows_the_year_of_the_figures_and_what_is_missing():
+    report = _hostile_report()
+    report.financial_snapshot.key_metrics = {
+        "fiscal_year_end": "2026-10-25",
+        "revenue": "not available",
+    }
+    text = " ".join(re.findall(r"\((.*?)\) Tj", _pdf_text(generate_pdf(report))))
+    assert "fiscal_year_end 2026-10-25" in text and "revenue not available" in text

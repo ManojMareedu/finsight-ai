@@ -1,0 +1,43 @@
+{
+  "first": {
+    "Banks": ["JPM", "BAC", "WFC", "C", "USB", "PNC", "ZION", "GS"],
+    "Insurers": ["PGR", "ALL", "MET", "TRV", "AFL", "BRK-B", "AIG"],
+    "Other finance": ["V", "AXP", "SCHW", "BLK"],
+    "Energy": ["XOM", "CVX", "COP", "SLB", "VLO", "DVN", "KMI"],
+    "Retail": ["WMT", "COST", "TGT", "HD", "KR", "DG", "BBY", "AMZN"],
+    "Utilities": ["NEE", "DUK", "SO", "AEP", "EXC", "AWK"],
+    "Technology": ["AAPL", "MSFT", "NVDA", "ORCL", "INTC", "CSCO", "IBM"],
+    "Media and telecom": ["GOOGL", "NFLX", "VZ", "DIS", "CMCSA"],
+    "Health care": ["JNJ", "PFE", "MRNA", "UNH", "CVS", "ABT"],
+    "Industry and transport": ["CAT", "BA", "GE", "UPS", "DAL", "DE", "R"],
+    "Food and household": ["KO", "PG", "HRL", "GIS", "TSN", "MO", "CHD"],
+    "Materials": ["NUE", "DOW", "LIN"],
+    "Real estate": ["O", "PLD", "SPG", "AMT"],
+    "Cars and clothing": ["F", "GM", "TSLA", "RIVN", "CROX", "SHOO"]
+  },
+  "second": {
+    "Banks": ["MS", "TFC", "COF", "FITB", "KEY", "MTB"],
+    "Insurers": ["CB", "PRU", "HIG", "CINF", "LNC"],
+    "Energy": ["OXY", "MPC", "PSX", "EOG", "HAL", "WMB"],
+    "Retail and food": ["LOW", "TJX", "ROST", "MCD", "SBUX", "SYY"],
+    "Utilities": ["D", "XEL", "ED", "PEG", "WEC"],
+    "Technology": ["META", "ADBE", "CRM", "AMD", "QCOM", "TXN", "MU"],
+    "Health care": ["LLY", "MRK", "ABBV", "TMO", "HCA"],
+    "Industry": ["HON", "LMT", "RTX", "UNP", "FDX", "MMM"],
+    "Consumer": ["PEP", "PM", "CL", "NKE", "KMB"],
+    "Real estate": ["EQIX", "WELL", "PSA", "AVB"],
+    "Smaller": ["ETSY", "WEN", "CAKE", "SNA", "PLUG"]
+  },
+  "third": {
+    "Banks": ["HBAN", "RF", "CFG", "NTRS", "BK", "SYF", "ALLY", "COLB"],
+    "Insurers": ["UNM", "GL", "WRB", "AIZ"],
+    "Energy": ["FANG", "BKR", "OKE", "APA"],
+    "Retail": ["AZO", "ORLY", "ULTA", "DLTR", "KSS"],
+    "Utilities": ["ETR", "DTE", "PPL", "CMS"],
+    "Technology": ["INTU", "NOW", "HPQ", "PANW"],
+    "Health care": ["BMY", "AMGN", "GILD", "CI", "SYK"],
+    "Industry": ["EMR", "GD", "NOC", "LUV", "CSX"],
+    "Consumer": ["STZ", "KHC", "MAR", "EBAY", "EXPE", "LVS"],
+    "Other": ["T", "WY", "VTR", "FCX"]
+  }
+}

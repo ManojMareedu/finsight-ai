@@ -25,7 +25,7 @@ _REPORT = {
         "revenue_trend": "up",
         "profitability_summary": "positive",
         "debt_assessment": "low",
-        "key_metrics": {},
+        "key_metrics": {"fiscal_year_end": "2023-12-31"},
     },
     "risk_factors": [],
     "competitive_position": "strong",
@@ -89,6 +89,22 @@ def test_newer_filing_date_invalidates_cache(monkeypatch, client):
     r2 = client.post("/analyze", json={"company_name": "Apple"})
     assert r2.status_code == 200
     assert calls["n"] == 2, "a newer 10-K filing date must invalidate the cached entry"
+
+
+def test_a_changed_10k_invalidates_cache(monkeypatch, client):
+    """An amendment keeps the 10-K's own date, so the date alone would not show it."""
+    calls = {"n": 0}
+
+    def _invoke(state):
+        calls["n"] += 1
+        return {"final_report": dict(_REPORT)}
+
+    monkeypatch.setattr(analyze_module.workflow, "invoke", _invoke)
+    monkeypatch.setattr(analyze_module, "get_latest_10k_date", lambda cik: "2024-01-01")
+    client.post("/analyze", json={"company_name": "Apple"})
+    monkeypatch.setattr(analyze_module, "changed_10k_since", lambda cik, day: True)
+    client.post("/analyze", json={"company_name": "Apple"})
+    assert calls["n"] == 2
 
 
 def test_freshness_check_failure_falls_back_to_recompute(monkeypatch, client):

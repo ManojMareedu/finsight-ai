@@ -1,0 +1,259 @@
+{
+ "_note": "Figures the reader could not find by itself, with the words and numbers printed in the filing.",
+ "C": {
+  "net_income": 14306000000.0,
+  "words": "Citigroup's net income 14,306"
+ },
+ "USB": {
+  "revenue": 28540000000.0,
+  "revenue_growth_yoy": 4.40826778854948,
+  "words": "No total line. Net interest income 16,649 16,289 plus Total noninterest income 11,891 11,046. The 28,656 in the discussion is tax-equivalent"
+ },
+ "WFC": {
+  "net_income": 21338000000.0,
+  "words": "Net income (loss) 21,338"
+ },
+ "PGR": {
+  "revenue": 87671000000.0,
+  "revenue_growth_yoy": 16.31773072228413,
+  "eps": 19.29,
+  "words": "Total revenues 87,671 75,372; Basic: Earnings per common share 19.29"
+ },
+ "MET": {
+  "eps": 4.74,
+  "words": "Basic 4.74"
+ },
+ "SLB": {
+  "total_assets": 54868000000.0,
+  "debt_ratio": 50.26062550120288,
+  "r_and_d_spend": 709000000.0,
+  "words": "54,868 above LIABILITIES AND EQUITY; 27,577 above Equity; Research & engineering 709"
+ },
+ "DVN": {
+  "revenue": 17188000000.0,
+  "revenue_growth_yoy": 7.8293601003764035,
+  "net_income": 2642000000.0,
+  "eps": 4.18,
+  "words": "Total revenues 17,188 15,940; Net earnings attributable to Devon 2,642; Basic net earnings per share 4.18; Total assets 31,599",
+  "total_assets": 31599000000.0
+ },
+ "SO": {
+  "debt_ratio": 75.0404572309273,
+  "words": "Total Liabilities 116,853; Total Assets 155,720"
+ },
+ "AEP": {
+  "debt_ratio": 71.8189760615062,
+  "words": "TOTAL LIABILITIES 82,204; TOTAL ASSETS 114,460"
+ },
+ "EXC": {
+  "debt_ratio": 75.29553058248263,
+  "words": "Total liabilities 87,772; Total assets 116,570"
+ },
+ "ABT": {
+  "total_assets": 86713000000.0,
+  "words": "86,713 at the end of Assets, Total Assets 86,713 in the segment note"
+ },
+ "AMT": {
+  "total_assets": 63190400000.0,
+  "debt_ratio": 83.61254241150554,
+  "words": "TOTAL 63,190.4; Total liabilities 52,835.1"
+ },
+ "SPG": {
+  "revenue": 6364505000.0,
+  "revenue_growth_yoy": 6.718990146882908,
+  "total_assets": 40606466000.0,
+  "words": "Total revenue 6,364,505 5,963,798; Total assets 40,606,466 (thousands)"
+ },
+ "BA": {
+  "gross_margin": 4.794160714485319,
+  "words": "Total costs and expenses (85,174), then 4,289; Total revenues 89,463"
+ },
+ "DE": {
+  "revenue": 47704000000.0,
+  "revenue_growth_yoy": 4.421679362577713,
+  "words": "Net Sales and Revenues, Total 47,704 45,684"
+ },
+ "RIVN": {
+  "eps": -3.07,
+  "words": "Net loss per share, basic and diluted (3.07)"
+ },
+ "NFLX": {
+  "r_and_d_spend": 3391390000.0,
+  "words": "Technology and development 3,391,390 (thousands)"
+ },
+ "GIS": {
+  "r_and_d_spend": 256000000.0,
+  "words": "Research and development expense 256.0"
+ },
+ "CHD": {
+  "r_and_d_spend": 145600000.0,
+  "words": "research and development expenses in the amount of $145.6"
+ },
+ "F": {
+  "r_and_d_spend": 9400000000.0,
+  "words": "Engineering, research, and development 8.2 8.0 9.4 (billions, 2023 to 2025)"
+ },
+ "CROX": {
+  "r_and_d_spend": 29600000.0,
+  "words": "expenses of $29.6 million ... in research, design, and development"
+ },
+ "COST": {
+  "gross_margin": 12.82351544099698,
+  "words": "Merchandise costs 264,279; Total revenue 303,154"
+ },
+ "ZION": {
+  "revenue": 3385000000.0,
+  "revenue_growth_yoy": 8.146964856230031,
+  "words": "No total line. Net interest income 2,627 2,430 plus Total noninterest income 758 700"
+ },
+ "KEY": {
+  "revenue": 7478000000.0,
+  "revenue_growth_yoy": 63.4892872759073,
+  "words": "No total line. NET INTEREST INCOME 4,636 3,765 plus Total noninterest income 2,842 809. The 7,513 in the segment note is tax-equivalent"
+ },
+ "COF": {
+  "revenue": 53434000000.0,
+  "revenue_growth_yoy": 36.617917774596044,
+  "words": "Total net revenue 53,434 39,112; Net interest income 42,878 plus Total non-interest income 10,556"
+ },
+ "PRU": {
+  "eps": 10.05,
+  "words": "Basic earnings per share-Common Stock 10.05"
+ },
+ "LNC": {
+  "revenue": 18212000000.0,
+  "revenue_growth_yoy": -1.247153237176013,
+  "eps": 5.94,
+  "words": "Total revenues 18,212 18,442; Basic 5.94"
+ },
+ "MPC": {
+  "eps": 13.24,
+  "words": "Basic: Net income attributable to MPC per share 13.24"
+ },
+ "EOG": {
+  "revenue": 22632000000.0,
+  "revenue_growth_yoy": -4.498269896193774,
+  "words": "Operating Revenues and Other, Total 22,632 23,698"
+ },
+ "D": {
+  "debt_ratio": 71.15668453351977,
+  "words": "Total liabilities 82,440; Total assets 115,857"
+ },
+ "MRK": {
+  "total_assets": 136866000000.0,
+  "words": "136,866 above Liabilities and Equity"
+ },
+ "HCA": {
+  "total_assets": 60720000000.0,
+  "words": "60,720 above LIABILITIES AND STOCKHOLDERS' (DEFICIT) EQUITY"
+ },
+ "PM": {
+  "debt_ratio": 111.60367131603672,
+  "words": "Total liabilities 77,213; Total Assets 69,185"
+ },
+ "CL": {
+  "r_and_d_spend": 366000000.0,
+  "words": "Research and development 366"
+ },
+ "KMB": {
+  "r_and_d_spend": 326000000.0,
+  "words": "Research expense 326"
+ },
+ "WELL": {
+  "revenue": 10838034000.0,
+  "revenue_growth_yoy": 35.62600377068641,
+  "eps": 1.41,
+  "words": "Total revenues 10,838,034 7,991,118 (thousands); Basic, net income attributable to common stockholders 1.41"
+ },
+ "ETSY": {
+  "r_and_d_spend": 450192000.0,
+  "words": "Product development 450,192 (thousands)"
+ },
+ "WEN": {
+  "revenue": 2176891000.0,
+  "revenue_growth_yoy": -3.0982082286516,
+  "words": "2,176,891 2,246,492 under Revenues (thousands)"
+ },
+ "SNA": {
+  "revenue": 5156100000.0,
+  "revenue_growth_yoy": 0.9337561663143257,
+  "r_and_d_spend": 72400000.0,
+  "words": "Net sales 4,743.2 plus Financial services revenue 412.9, Total revenues 5,156.1 5,108.4; research and engineering costs of $72.4 million"
+ },
+ "PLUG": {
+  "revenue": 709919000.0,
+  "revenue_growth_yoy": 12.898090691365006,
+  "words": "Net revenue 709,919 628,814 (thousands), below its parts"
+ },
+ "CFG": {
+  "revenue": 8247000000.0,
+  "revenue_growth_yoy": 5.608912792931231,
+  "words": "No total line. Net interest income 5,853 5,633 plus Total noninterest income 2,394 2,176"
+ },
+ "NTRS": {
+  "revenue": 8086400000.0,
+  "revenue_growth_yoy": -2.4606774100164097,
+  "words": "Total Revenue 8,086.4 8,290.4, on a GAAP basis"
+ },
+ "BK": {
+  "r_and_d_spend": 10570000.0,
+  "words": "engineering and development expenses were approximately $10.6 million. (This stock symbol is a small company now, not Bank of New York)"
+ },
+ "ALLY": {
+  "eps": 2.39,
+  "words": "Basic earnings per common share, Net income 2.39"
+ },
+ "APA": {
+  "total_assets": 17761000000.0,
+  "words": "17,761 above LIABILITIES, NONCONTROLLING INTEREST, AND EQUITY"
+ },
+ "ETR": {
+  "revenue": 12946686000.0,
+  "revenue_growth_yoy": 8.982021612920853,
+  "words": "OPERATING REVENUES, TOTAL 12,946,686 11,879,653 (thousands)"
+ },
+ "DTE": {
+  "revenue": 15814000000.0,
+  "revenue_growth_yoy": 26.948703540178222,
+  "words": "Operating Revenues 15,814 12,457"
+ },
+ "NOW": {
+  "revenue": 13278000000.0,
+  "revenue_growth_yoy": 20.88492352512745,
+  "net_income": 1748000000.0,
+  "gross_margin": 77.534267208917,
+  "eps": 1.69,
+  "words": "Total revenues 13,278 10,984; Net income 1,748; Gross profit 10,295; Net income per share - basic 1.69"
+ },
+ "CI": {
+  "net_income": 5957000000.0,
+  "words": "Shareholders' net income 5,957"
+ },
+ "EMR": {
+  "r_and_d_spend": 812000000.0,
+  "words": "Research and development expense 781 771 812 (2024 to 2026)"
+ },
+ "GD": {
+  "revenue": 52550000000.0,
+  "revenue_growth_yoy": 10.130773744655874,
+  "words": "Revenue 52,550 47,716"
+ },
+ "LUV": {
+  "total_assets": 29061000000.0,
+  "words": "29,061 above LIABILITIES AND STOCKHOLDERS' EQUITY"
+ },
+ "MAR": {
+  "revenue": 26186000000.0,
+  "revenue_growth_yoy": 4.326693227091627,
+  "total_assets": 27540000000.0,
+  "words": "REVENUES 26,186 25,100; 27,540 above LIABILITIES AND STOCKHOLDERS' DEFICIT"
+ },
+ "EBAY": {
+  "r_and_d_spend": 1642000000.0,
+  "words": "Product development 1,642"
+ },
+ "LVS": {
+  "r_and_d_spend": 269000000.0,
+  "words": "Development 269. The company files this line under the research and development label"
+ }
+}
