@@ -56,6 +56,8 @@ Models that do not allow it off (Flint 1.1, GLM 5.3, Intellect 4) were left out.
   that evening, not the models.
 - The saved risks that synthesis starts from were written by Super VL, which may favour it a
   little there.
+- Ford's saved prompt said net income $5.88B, the figure of 2024; the runs above were made with it. It was corrected to
+  $-8.18B on 2026-12-31 and the runs were not repeated. No column of the table depends on that figure.
 - Writing quality was not scored, and no free judge model has passed our calibration. One thing
   seen by eye: Lightning gave Pfizer a fiscal year ending 30 November; it ends 31 December.
 - The three leading models share one provider. If NVIDIA's free tier stops, the app depends on

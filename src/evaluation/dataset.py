@@ -260,7 +260,8 @@ def _label(fact: dict, value: str, raw: float) -> dict:
 
 
 # ponytail: takes the first label it finds, as the app did until 2026-12-31, so revenue can be
-# a part of the total. Use the app's rule (_revenue_concept) before writing the set again.
+# a part of the total. 9 labels in golden_dataset.json were corrected by hand from the filings:
+# "build" would undo that, so use the app's rule (_revenue_concept) here first.
 def build_labels(us_gaap: dict, accession: str) -> dict[str, dict]:
     """Production-formatted key metrics for one pinned filing. A metric the
     filing does not report is simply absent — never guessed."""

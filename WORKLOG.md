@@ -1518,3 +1518,31 @@ with a plain "eps" are ignored. A note beside the summary says that AI wrote it.
 own line: 1,129 correct, 0 wrong, 399 left out. 475 tests. No model requests.
 
 **Owner's rule from now on:** a wrong key figure, a crash or a leaked key gets fixed. Anything else goes on the TODO list.
+
+## 2026-12-31 - Stored evaluation labels corrected
+
+Read in the income statements of the pinned filings. The 50 questions are unchanged, and so are the 168 question texts.
+
+| Company | Label | Old | New |
+|---|---|---|---|
+| Zions | revenue | $529.00M | $3.38B (net interest income 2,627 + noninterest income 758) |
+| Zions | revenue growth | 3.1% | 8.1% |
+| ConocoPhillips | revenue | $51.82B | $58.94B |
+| ConocoPhillips | revenue growth | 4.9% | 7.7% |
+| Devon Energy | revenue | $16.79B | $17.19B |
+| Devon Energy | revenue growth | 5.4% | 7.8% |
+| Steven Madden | revenue | $2.52B | $2.53B |
+| Steven Madden | gross margin | 41.6% | 41.4% |
+| Johnson & Johnson | research and development | $109.00M | $14.66B |
+| Ford, stored prompt | net income | $5.88B (2024) | $-8.18B (2025) |
+
+**No published score changes.** `numeric_accuracy` 1.0 comes from Apple, Microsoft, NVIDIA and Adobe. The hit rate and keyword
+recall of the 168 questions count words of four letters or more, and none of those changed. The model comparison ran with
+the old Ford prompt and was not repeated; it scores format, quotes and time, not that figure.
+
+## 2026-12-31 - `4591332` is live and is the safe version
+
+PR 37 merged, all checks on main green with the Docker build, one normal push. Live reports: Home Depot 26 s, Hormel Foods
+33 s, both with a PDF. All nine entries of each match the 10-K on the page, in the PDF and in the JSON file; EPS is named
+"basic EPS" ($14.26 and $0.92), in the text too. Web items labelled, no key in the Space log. The mix-up of the 1,250
+locations is still in Home Depot's text (P2-36), and the PDF cuts long texts (P2-37); both are on the list only.
